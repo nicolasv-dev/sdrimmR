@@ -1,0 +1,40 @@
+# Intégration continue : R CMD check --as-cran à chaque merge request et à
+# chaque push sur la branche par défaut (master). Le job échoue en cas
+# d'ERROR ou de WARNING ; les NOTE sont seulement affichées.
+# Pour suivre les versions correctives de 4.5, remplacer par `:4.5`.
+# https://rocker-project.org/images/versioned/
+image: ghcr.io/rocker-org/verse:4.5.3
+
+stages:
+  - check
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+variables:
+  _R_CHECK_CRAN_INCOMING_: "false"
+  _R_CHECK_SYSTEM_CLOCK_: "0"
+
+check_package:
+  stage: check
+  interruptible: true
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends build-essential
+        libcurl4-gnutls-dev libxml2-dev libssl-dev tidy
+    # Imports du paquet + drimmR (Suggests, pour les comparaisons)
+    - R -q -e 'install.packages(c("Rcpp", "RcppArmadillo", "Rdpack", "drimmR"), Ncpus = 4, ask = FALSE)'
+  script:
+    - R CMD build .
+    - R -q -e 'rcmdcheck::rcmdcheck(Sys.glob("sdrimmR_*.tar.gz"), args = c("--as-cran", "--no-manual"), error_on = "warning", check_dir = "check")'
+  artifacts:
+    name: "sdrimmR-$CI_COMMIT_SHORT_SHA-check"
+    expire_in: 2 weeks
+    when: always
+    paths:
+      - check
+      - sdrimmR_*.tar.gz

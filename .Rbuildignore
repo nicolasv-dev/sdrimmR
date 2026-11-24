@@ -4,3 +4,4 @@
 ^vignettes/sdrimmR-manual\.pdf$
 ^.*\.Rproj$
 ^\.gitignore$
+^\.gitlab-ci\.yml$
