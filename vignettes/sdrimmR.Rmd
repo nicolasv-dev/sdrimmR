@@ -1,0 +1,189 @@
+---
+title: "sdrimmR: drifting Markov models with polynomial splines"
+output:
+  rmarkdown::html_vignette:
+    number_sections: true
+vignette: >
+  %\VignetteIndexEntry{sdrimmR: drifting Markov models with polynomial splines}
+  %\VignetteEncoding{UTF-8}
+  %\VignetteEngine{knitr::rmarkdown}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, fig.align = "center", fig.width = 7,
+                      fig.height = 5, out.width = "80%")
+set.seed(42)
+library(sdrimmR)
+```
+
+# Models
+
+A drifting Markov model (DMM) of order $k$ on a finite state space $E$ is a non-homogeneous
+Markov chain $X_0, \ldots, X_n$ with transition matrices
+$$\Pi_{t/n}(u, v) = P(X_t = v \mid X_{t-k} \cdots X_{t-1} = u), \qquad u \in E^k,\ v \in E .$$
+In the polynomial DMMs of Vergne (2008) (package `drimmR`), $x = t/n \mapsto \Pi_x$ is a
+polynomial of degree $d$. In `sdrimmR`, it is a **polynomial spline**: the interval $[0,1]$ is cut
+into $N$ segments by knots $0 = \alpha_0 < \alpha_1 < \cdots < \alpha_N = 1$ (uniform by default),
+$\Pi_x$ is a polynomial of degree $d$ on each segment, and the pieces are glued with continuity of
+the derivatives of order $0, \ldots, r$ at the knots ($r = d-1$ by default). The spline space has
+dimension $p = d + 1 + (N-1)(d-r)$ ($N + d$ by default) and, in any basis $B_1, \ldots, B_p$,
+$$\Pi_x = \sum_{j=1}^{p} B_j(x)\, \Theta_j .$$
+With $N = 1$ the polynomial DMM is recovered; with $d = 0$, the chain is homogeneous on each
+segment.
+
+```{r basis, fig.height = 3.5}
+x <- seq(0, 1, length.out = 401)
+B <- splineBasis(x, N = 4, degree = 3)
+matplot(x, B, type = "l", lty = 1, ylab = "B-splines",
+        main = "Cubic B-splines, N = 4")
+abline(v = (0:4) / 4, lty = 3, col = "grey")
+```
+
+# Estimators
+
+Three models are available: **SpM** (degree $d$, continuous derivatives of order $0, \ldots, d-1$,
+$N + d$ free matrices), and two parametrizations of the cubic splines with continuous first
+derivative ($2(N+1)$ free matrices): **SpH** (power basis on each segment) and **Spl** (Hermite
+basis: value and derivative at each knot). The function `fitsdmm()` provides six estimators
+(argument `method`):
+
+| method | models | criterion | algorithm |
+|---|---|---|---|
+| `"bspline"` | SpM (SpH/Spl with `smoothness = 1`) | (penalized) least squares | closed form in the B-spline basis |
+| `"global"` | SpM | least squares | power basis on each segment + Lagrange multipliers |
+| `"sequential"` | SpH | least squares | "allers et retours" (`update = "two-sided"`) |
+| `"hermite"` | Spl | least squares | "allers et retours" (`update = "two-sided"`) |
+| `"em"` | SpM | maximum likelihood, stochastic coefficients | EM algorithm |
+| `"softmax"` | SpM | penalized maximum likelihood, logistic link | Newton-Raphson |
+
+For SpM, the Lagrange multipliers (`"global"`) and the B-spline basis (`"bspline"`) give the same
+least squares estimator; the B-spline computation is better conditioned:
+
+```{r global}
+data(lambda)
+E <- c("a", "c", "g", "t")
+x <- lambda[1:20001]
+g <- fitsdmm(x, order = 1, states = E, N = 4, degree = 3, method = "global")
+b <- fitsdmm(x, order = 1, states = E, N = 4, degree = 3, method = "bspline")
+pidistance(g, b)$mean
+c(global = min(g$rcond), bspline = min(b$rcond))   # reciprocal condition numbers
+g
+```
+
+For SpH and Spl, the "allers et retours" re-estimate the value and the derivative of the spline at
+each knot with the data of the two adjacent segments (`update = "two-sided"`, a block Gauss-Seidel
+algorithm). The least squares criterion decreases at each step, and both converge to the least
+squares estimator of the $C^1$ cubic splines, which also has a closed form (`"bspline"` with
+`smoothness = 1`); this model, with $2(N+1)$ parameters per row, differs from the cubic SpM
+($N + 3$ parameters per row). (With `update = "one-sided"`, the original version of the thesis,
+in which each knot is estimated with a single adjacent segment, does not converge.)
+
+```{r ar}
+h2 <- fitsdmm(x, 1, E, N = 4, method = "hermite", nar = 5, update = "two-sided")
+h2$criterion[1, ]                    # criterion of the first context after each half sweep
+c1 <- fitsdmm(x, 1, E, N = 4, degree = 3, smoothness = 1, method = "bspline")
+q <- fitsdmm(x, 1, E, N = 4, method = "sequential", nar = 5, update = "two-sided")
+c(distance = pidistance(q, c1)$mean, npar.SpH = c1$npar, npar.SpM = b$npar)
+```
+
+The maximum likelihood estimators guarantee stochastic transition matrices (`"em"`: the B-spline coefficient
+matrices are stochastic, so that $\Pi_x$ is a mixture of transition matrices; `"softmax"`:
+multinomial logistic link) and allow a large number of knots with a difference penalty
+(P-splines, argument `lambda`):
+
+```{r new}
+e <- fitsdmm(x, 1, E, N = 4, method = "em")
+s <- fitsdmm(x, 1, E, N = 20, method = "softmax", lambda = 100)
+c(LS = b$loglik, EM = e$loglik, softmax = s$loglik)
+c(LS = b$npar, EM = e$npar, softmax = s$npar)   # effective number of parameters
+getTransitionMatrix(s, 10000)
+```
+
+# Model selection
+
+`selectsdmm()` fits a grid of numbers of segments and/or penalties and returns AIC and BIC (with
+the correct number of parameters $|E|^k(|E|-1)(N+d)$, or the effective number of parameters
+for penalized fits):
+
+```{r select}
+sel <- selectsdmm(x, 1, E, N = 1:6, method = "bspline")
+sel$table
+sel2 <- selectsdmm(x, 1, E, N = 20, lambda = 10^(0:4), method = "softmax", criterion = "AIC")
+sel2$table
+```
+
+# Simulation and comparison with a known model
+
+A DMM can be defined by any function `Pi(x)` with `fdmm()` or by its B-spline coefficients with
+`sdmm()`. `pidistance()` measures the distance between two models.
+
+```{r simu, fig.height = 6}
+P0 <- matrix(c(.40, .20, .25, .15,
+               .25, .30, .25, .20,
+               .20, .25, .35, .20,
+               .15, .25, .20, .40), 4, byrow = TRUE)
+P1 <- P0[, 4:1]
+truth <- fdmm(E, 1, 20000, function(x) {
+  w <- plogis((x - 0.6) / 0.02)
+  (1 - w) * P0 + w * P1
+})
+z <- simulate(truth, seed = 3)
+fit <- selectsdmm(z, 1, E, N = 20, lambda = 10^seq(0, 5, 0.5),
+                  method = "softmax", criterion = "AIC")$best
+pidistance(fit, truth)$mean
+```
+
+`plot()` draws one panel per state. With `type = "transitions"`, the panels are the transition
+probabilities $\Pi_{t/n}(u, v)$, here for the context $u = a$, with the true model (dashed) and
+the local transition frequencies (grey points):
+
+```{r simuplot, fig.height = 3, fig.width = 9, out.width = "100%"}
+plot(fit, type = "transitions", truth = truth, sequences = z, window = 1000,
+     contexts = 1,
+     label = sprintf("softmax P-spline (%.1f parameters)", fit$npar))
+```
+
+# Local peaks on the phage lambda
+
+By default, `plot()` shows for each state $v$ the probability $P(X_t = v)$ along the sequence,
+with the frequencies in sliding windows (grey), as in `gdrimmR`. With many knots and a moderate
+penalty (selected by AIC), a spline DMM follows the local peaks of the composition of the phage
+lambda, which the polynomial DMM smooths out:
+
+```{r peaks, fig.height = 6.5, fig.width = 9, out.width = "100%"}
+p5 <- fitsdmm(lambda, 1, E, N = 1, degree = 5, method = "global")
+sp <- fitsdmm(lambda, 1, E, N = 80, method = "softmax", lambda = 10)
+c(polynomial = AIC(p5), spline = AIC(sp))
+plot(sp, sequences = lambda, window = 2000,
+     label = sprintf("softmax P-spline, N = 80 (%.1f parameters)", sp$npar),
+     compare = setNames(list(p5), sprintf("polynomial DMM, d = 5 (%d parameters)",
+                                          p5$npar)))
+```
+
+# Interface with DRIMM
+
+The least squares estimators of SpM, SpH and Spl are also implemented in the C++ program DRIMM 2.6
+(options `-SpM`, `-SpH -ts`, `-Spl -ts`). Its configuration files can be read with `readDrimm()`;
+sequences can be written in FASTA format with `writeFasta()`:
+
+```{r drimm, eval = FALSE}
+writeFasta(x, "x.fa")
+system("DRIMM -SpM -deg 3 -N 4 -order 1 -s x.fa -a dna.alpha -out res")
+d <- readDrimm("res.config_0.out", E)
+pidistance(d, g)$mean    # about 1e-10: same estimator
+```
+
+# Other functions
+
+`getStationaryLaw()`, `stateProbabilities()` (marginal laws along the sequence),
+`localFrequencies()` (non-parametric local transition frequencies), `loglik()`, `aic()`, `bic()`,
+`simulate()`, `plot()`.
+
+# References
+
+* Vergne, N. (2008). Drifting Markov models with polynomial drift and applications to DNA sequences.
+  *Statistical Applications in Genetics and Molecular Biology*, 7(1).
+* Vergne, N. (2008). *Chaînes de Markov régulées et approximation de Poisson pour l'analyse de
+  séquences biologiques*. PhD thesis, Université d'Évry Val d'Essonne.
+* Eilers, P. H. C. and Marx, B. D. (1996). Flexible smoothing with B-splines and penalties.
+  *Statistical Science*, 11(2), 89–121.

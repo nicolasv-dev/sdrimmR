@@ -1,0 +1,115 @@
+## Spline bases
+## =====================================================================
+
+## Knots 0 = alpha_0 < ... < alpha_N = 1 from N (uniform) or interior knots
+.make_knots <- function(N = NULL, knots = NULL) {
+  if (!is.null(knots)) {
+    knots <- sort(unique(as.numeric(knots)))
+    if (any(knots <= 0 | knots >= 1)) stop("Interior knots must lie in (0, 1)")
+    return(c(0, knots, 1))
+  }
+  if (!.is_valid_integer(N) || N < 1) stop("N (number of segments) must be a positive integer")
+  (0:N) / N
+}
+
+## Full knot vector of the B-spline basis of degree d with continuity C^r at
+## the interior knots (each interior knot repeated d - r times)
+.full_knots <- function(alpha, degree, smoothness) {
+  mult <- degree - smoothness
+  inner <- alpha[-c(1L, length(alpha))]
+  c(rep(0, degree + 1L), rep(inner, each = mult), rep(1, degree + 1L))
+}
+
+## Dimension of the spline space
+.spline_dim <- function(N, degree, smoothness) (degree + 1L) + (N - 1L) * (degree - smoothness)
+
+## Segment of each x (0-based, last segment closed on the right)
+.segment_of <- function(x, alpha) {
+  N <- length(alpha) - 1L
+  pmin(findInterval(x, alpha, rightmost.closed = TRUE), N) - 1L
+}
+
+## Power basis by segment (thesis, DRIMM classes Splines_M / Splines_H):
+## on segment i, columns i(d+1) + j = x^j, j = 0..d
+.power_design <- function(x, alpha, degree) {
+  N <- length(alpha) - 1L
+  D <- matrix(0, length(x), N * (degree + 1L))
+  sg <- .segment_of(x, alpha)
+  for (j in 0:degree) D[cbind(seq_along(x), sg * (degree + 1L) + j + 1L)] <- x^j
+  D
+}
+
+## Design matrix of a basis description
+.design <- function(basis, x) {
+  switch(basis$type,
+         bspline = splines::splineDesign(.full_knots(basis$alpha, basis$degree, basis$smoothness),
+                                         x, ord = basis$degree + 1L, outer.ok = TRUE),
+         power = .power_design(x, basis$alpha, basis$degree),
+         hermite = cpp_hermite_design(x, basis$alpha),
+         stop("Unknown basis type"))
+}
+
+## Names of the basis functions
+.basis_names <- function(basis) {
+  N <- length(basis$alpha) - 1L
+  switch(basis$type,
+         bspline = paste0("B", seq_len(.spline_dim(N, basis$degree, basis$smoothness))),
+         power = paste0("M", rep(0:basis$degree, N), "^", rep(seq_len(N), each = basis$degree + 1L)),
+         hermite = paste0(rep(c("A", "S"), N + 1L), rep(0:N, each = 2L)))
+}
+
+## Difference penalty matrix (P-splines of Eilers and Marx)
+.penalty_matrix <- function(p, pen.order) {
+  if (pen.order >= p) return(matrix(0, p, p))
+  Dm <- diff(diag(p), differences = pen.order)
+  crossprod(Dm)
+}
+
+
+#' Spline basis functions
+#'
+#' @description Evaluates the basis functions used by \code{\link{fitsdmm}} at the
+#'   normalized positions \code{x = t/n}.
+#'
+#' @details Three bases of the space of piecewise polynomials of degree \eqn{d} on the
+#' segments \eqn{[\alpha_{i-1}, \alpha_i]}, \eqn{i = 1, \ldots, N}, are available:
+#' \describe{
+#'   \item{\code{"bspline"}:}{the B-spline basis of the splines of degree \eqn{d} with
+#'     continuity \eqn{C^r} at the knots (\eqn{r} = \code{smoothness}, default
+#'     \eqn{d - 1}): each interior knot is repeated \eqn{d - r} times and the
+#'     dimension of the space is \eqn{d + 1 + (N-1)(d-r)}; with \eqn{r = d - 1},
+#'     \eqn{N + d}. The B-splines are non-negative and sum to one.}
+#'   \item{\code{"power"}:}{the basis of the thesis (method \code{"global"}): on the
+#'     segment \eqn{i}, the monomials \eqn{x^j}, \eqn{j = 0, \ldots, d}
+#'     (\eqn{N(d+1)} functions, the continuity being imposed by constraints).}
+#'   \item{\code{"hermite"}:}{cubic Hermite basis (method \code{"hermite"}): two
+#'     functions per knot, giving the value \eqn{A_i} and the derivative \eqn{S_i} of the
+#'     spline at \eqn{\alpha_i} (\eqn{2(N+1)} functions, \eqn{C^1} cubic splines).}
+#' }
+#'
+#' @param x Normalized positions in \eqn{[0, 1]}.
+#' @param N Number of segments (uniform knots \eqn{\alpha_i = i/N}).
+#' @param degree Degree \eqn{d} of the polynomial pieces.
+#' @param type \code{"bspline"}, \code{"power"} or \code{"hermite"}.
+#' @param knots Optional interior knots in \eqn{(0,1)} (overrides \code{N}).
+#' @param smoothness Order \eqn{r} of continuity at the knots for the B-spline basis
+#'   (\eqn{-1 \leq r \leq d - 1}).
+#' @return A \code{length(x)} \eqn{\times p} matrix.
+#' @author Nicolas Vergne
+#' @export
+#' @examples
+#' x <- seq(0, 1, length.out = 201)
+#' B <- splineBasis(x, N = 4, degree = 3)
+#' matplot(x, B, type = "l", lty = 1)
+#' rowSums(B)[1:5]
+splineBasis <- function(x, N = 4, degree = 3, type = c("bspline", "power", "hermite"),
+                        knots = NULL, smoothness = degree - 1) {
+  type <- match.arg(type)
+  alpha <- .make_knots(N, knots)
+  if (type == "hermite") degree <- 3
+  if (smoothness < -1 || smoothness > degree - 1) stop("smoothness must be in -1, ..., degree - 1")
+  basis <- list(type = type, alpha = alpha, degree = degree, smoothness = smoothness)
+  B <- .design(basis, x)
+  colnames(B) <- .basis_names(basis)
+  B
+}

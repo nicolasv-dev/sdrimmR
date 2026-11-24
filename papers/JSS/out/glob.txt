@@ -1,0 +1,8 @@
+Spline drifting Markov model (sdmm)
+  states: a c g t 
+  order k = 1, length n = 48501
+  spline: degree 3, C^2, N = 4 segments
+  knots: uniform, i/N
+  method: least squares, power basis + Lagrange (DRIMM -SpM) 
+  number of parameters: 84 
+  log-likelihood: -66109.115 

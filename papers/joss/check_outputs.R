@@ -1,0 +1,20 @@
+## Reproduces the outputs printed in paper.md (to be compared after any package change)
+library(sdrimmR)
+data(lambda)
+states <- c("a", "c", "g", "t")
+m_glob <- fitsdmm(lambda, order = 1, states = states, N = 4, degree = 3, method = "global")
+m_bs   <- fitsdmm(lambda, 1, states, N = 4, degree = 3, method = "bspline")
+c(min(m_glob$rcond), min(m_bs$rcond))
+pidistance(m_glob, m_bs)$mean
+m_q <- fitsdmm(lambda, 1, states, N = 4, method = "sequential", nar = 5, update = "two-sided")
+m_c1 <- fitsdmm(lambda, 1, states, N = 4, degree = 3, smoothness = 1, method = "bspline")
+print(c(distance = pidistance(m_q, m_c1)$mean, npar.SpH = m_q$npar, npar.SpM = m_glob$npar))
+sel <- selectsdmm(lambda, 1, states, N = 20, lambda = 10^(0:5),
+                  method = "softmax", criterion = "BIC")
+print(sel$table, digits = 7)
+m_em <- selectsdmm(lambda, 1, states, N = 1:10, method = "em")$best
+print(sapply(list(global = m_glob, em = m_em, softmax = sel$best), BIC))
+print(round(getTransitionMatrix(sel$best, pos = 24000), 4))
+m_p5 <- fitsdmm(lambda, 1, states, N = 1, degree = 5, method = "global")
+m_peaks <- fitsdmm(lambda, 1, states, N = 80, method = "softmax", lambda = 10)
+print(sapply(list(poly.d5 = m_p5, spline.N80 = m_peaks), AIC))

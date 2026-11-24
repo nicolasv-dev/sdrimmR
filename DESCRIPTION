@@ -1,0 +1,33 @@
+Type: Package
+Package: sdrimmR
+Title: Drifting Markov Models with Polynomial Splines
+Version: 0.1.0
+Authors@R: person(given = "Nicolas",
+                  family = "Vergne",
+                  role = c("aut", "cre"),
+                  email = "nicolas.vergne@univ-rouen.fr",
+                  comment = c(ORCID = "0000-0001-5757-074X"))
+Description: Estimation, simulation and comparison of drifting Markov models
+    (non-homogeneous Markov chains of order k) whose transition matrix varies
+    along the sequence as a polynomial spline of degree d with N pieces.
+    The three estimators of the C++ software DRIMM (global least squares with
+    Lagrange multipliers, Hermite splines and sequential splines estimated by
+    "allers et retours") are ported to C++ with corrections, and three new
+    estimators are provided: penalized least squares in a B-spline basis
+    (P-splines), maximum likelihood with stochastic B-spline coefficients
+    (EM algorithm) and penalized maximum likelihood with a multinomial
+    logistic link. Model selection, simulation, log-likelihood, information
+    criteria, stationary and marginal laws are also available. Polynomial
+    drifting Markov models are described in
+    Vergne, N. (2008) <doi:10.2202/1544-6115.1326>.
+License: GPL-3
+Depends: R (>= 3.5.0)
+Encoding: UTF-8
+LazyData: true
+Imports: Rcpp (>= 1.0.0), stats, utils, graphics, grDevices, splines, Rdpack
+LinkingTo: Rcpp, RcppArmadillo
+Suggests: testthat (>= 3.0.0), knitr, rmarkdown, drimmR
+VignetteBuilder: knitr
+RdMacros: Rdpack
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.0.0

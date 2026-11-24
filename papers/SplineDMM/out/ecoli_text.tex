@@ -1,0 +1,14 @@
+Each fit took about 2 s for a polynomial DMM, 10 s for EM and 20 s for the logistic link on this
+sequence of 4.6 million letters. With BIC, the logistic P-spline with $N = 50$ and a strong penalty
+(105 effective parameters) is slightly better than the best polynomial DMM (degree 3), and both
+describe the global trend. With AIC, the spline DMMs are far better: the logistic P-spline with
+$N = 200$ segments improves the AIC of the best polynomial DMM (degree 8) by $13\,800$, and even the
+model of Figure~\ref{fig:ecoli} ($N = 100$, $\lambda = 100$, 728 effective parameters) improves it by
+$5\,500$. The likelihood ratio test of the cubic spline with $N = 160$ segments against $N = 5$
+segments gives $2\Delta\ell = 15\,420$ on 1860 degrees of freedom. Figure~\ref{fig:ecoli} shows the
+GC skew of the fitted models. The polynomial DMM, and the spline selected by BIC, describe the
+change of sign of the skew as a slow drift over several hundred kilobases, centred near the
+terminus and the origin of replication. The spline DMM with 100 segments shows that the changes are
+in fact abrupt and located exactly at the \emph{dif} site (position $1\,588\,773$) and at
+\emph{oriC} ($3\,925\,744$), and it also reveals the local fluctuations of the skew along each
+replichore, which the polynomial DMM smooths out.

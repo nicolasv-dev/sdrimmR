@@ -1,0 +1,91 @@
+"method","scenario","n","npar"
+"DRIMM -SpH, N = 4","S1",10000,120
+"DRIMM -Spl, N = 4","S1",10000,120
+"Hermite one-sided, N = 4","S1",10000,120
+"Hermite two-sided, N = 4","S1",10000,120
+"LS cubic spline (AIC on N)","S1",10000,48
+"LS cubic spline (BIC on N)","S1",10000,48
+"LS P-spline, N = 20 (AIC)","S1",10000,34.6257371823273
+"LS P-spline, N = 20 (BIC)","S1",10000,28.5697146202477
+"ML EM (AIC on N)","S1",10000,48
+"ML EM (BIC on N)","S1",10000,48
+"ML softmax P-spline (AIC)","S1",10000,35.8729366790171
+"ML softmax P-spline (BIC)","S1",10000,25.0383727201506
+"Polynomial DMM (BIC)","S1",10000,24
+"Sequential (corrected), N = 4","S1",10000,120
+"Thesis global, N = 4","S1",10000,84
+"DRIMM -SpH, N = 4","S2",10000,120
+"DRIMM -Spl, N = 4","S2",10000,120
+"Hermite one-sided, N = 4","S2",10000,120
+"Hermite two-sided, N = 4","S2",10000,120
+"LS cubic spline (AIC on N)","S2",10000,74.16
+"LS cubic spline (BIC on N)","S2",10000,48
+"LS P-spline, N = 20 (AIC)","S2",10000,70.7867694141455
+"LS P-spline, N = 20 (BIC)","S2",10000,28.5694362648773
+"ML EM (AIC on N)","S2",10000,74.64
+"ML EM (BIC on N)","S2",10000,48
+"ML softmax P-spline (AIC)","S2",10000,73.2678792567794
+"ML softmax P-spline (BIC)","S2",10000,25.9955927794387
+"Polynomial DMM (BIC)","S2",10000,24
+"Sequential (corrected), N = 4","S2",10000,120
+"Thesis global, N = 4","S2",10000,84
+"DRIMM -SpH, N = 4","S3",10000,120
+"DRIMM -Spl, N = 4","S3",10000,120
+"Hermite one-sided, N = 4","S3",10000,120
+"Hermite two-sided, N = 4","S3",10000,120
+"LS cubic spline (AIC on N)","S3",10000,77.76
+"LS cubic spline (BIC on N)","S3",10000,72
+"LS P-spline, N = 20 (AIC)","S3",10000,99.7564736506476
+"LS P-spline, N = 20 (BIC)","S3",10000,28.5699552746333
+"ML EM (AIC on N)","S3",10000,96.72
+"ML EM (BIC on N)","S3",10000,68.16
+"ML softmax P-spline (AIC)","S3",10000,108.013684874201
+"ML softmax P-spline (BIC)","S3",10000,25.0586991216886
+"Polynomial DMM (BIC)","S3",10000,24
+"Sequential (corrected), N = 4","S3",10000,120
+"Thesis global, N = 4","S3",10000,84
+"DRIMM -SpH, N = 4","S1",40000,120
+"DRIMM -Spl, N = 4","S1",40000,120
+"Hermite one-sided, N = 4","S1",40000,120
+"Hermite two-sided, N = 4","S1",40000,120
+"LS cubic spline (AIC on N)","S1",40000,48.72
+"LS cubic spline (BIC on N)","S1",40000,48
+"LS P-spline, N = 20 (AIC)","S1",40000,43.0604144188791
+"LS P-spline, N = 20 (BIC)","S1",40000,35.0689347201578
+"ML EM (AIC on N)","S1",40000,48.72
+"ML EM (BIC on N)","S1",40000,48
+"ML softmax P-spline (AIC)","S1",40000,45.1505792522661
+"ML softmax P-spline (BIC)","S1",40000,27.6052781896409
+"Polynomial DMM (BIC)","S1",40000,26.4
+"Sequential (corrected), N = 4","S1",40000,120
+"Thesis global, N = 4","S1",40000,84
+"DRIMM -SpH, N = 4","S2",40000,120
+"DRIMM -Spl, N = 4","S2",40000,120
+"Hermite one-sided, N = 4","S2",40000,120
+"Hermite two-sided, N = 4","S2",40000,120
+"LS cubic spline (AIC on N)","S2",40000,111.12
+"LS cubic spline (BIC on N)","S2",40000,54
+"LS P-spline, N = 20 (AIC)","S2",40000,107.509082366426
+"LS P-spline, N = 20 (BIC)","S2",40000,52.8289919171213
+"ML EM (AIC on N)","S2",40000,112.56
+"ML EM (BIC on N)","S2",40000,54
+"ML softmax P-spline (AIC)","S2",40000,111.749621871986
+"ML softmax P-spline (BIC)","S2",40000,47.4318993982465
+"Polynomial DMM (BIC)","S2",40000,49.68
+"Sequential (corrected), N = 4","S2",40000,120
+"Thesis global, N = 4","S2",40000,84
+"DRIMM -SpH, N = 4","S3",40000,120
+"DRIMM -Spl, N = 4","S3",40000,120
+"Hermite one-sided, N = 4","S3",40000,120
+"Hermite two-sided, N = 4","S3",40000,120
+"LS cubic spline (AIC on N)","S3",40000,93.12
+"LS cubic spline (BIC on N)","S3",40000,72
+"LS P-spline, N = 20 (AIC)","S3",40000,108.02463497745
+"LS P-spline, N = 20 (BIC)","S3",40000,83.3648472685102
+"ML EM (AIC on N)","S3",40000,98.64
+"ML EM (BIC on N)","S3",40000,72
+"ML softmax P-spline (AIC)","S3",40000,118.884207331133
+"ML softmax P-spline (BIC)","S3",40000,89.9427278912927
+"Polynomial DMM (BIC)","S3",40000,72
+"Sequential (corrected), N = 4","S3",40000,120
+"Thesis global, N = 4","S3",40000,84

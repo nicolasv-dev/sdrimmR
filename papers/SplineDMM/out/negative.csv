@@ -1,0 +1,40 @@
+"method","scenario","neg"
+"Hermite one-sided, N = 4","S1",0.442732035928144
+"Hermite two-sided, N = 4","S1",0
+"LS cubic spline (AIC on N)","S1",0
+"LS cubic spline (BIC on N)","S1",0
+"LS P-spline, N = 20 (AIC)","S1",0
+"LS P-spline, N = 20 (BIC)","S1",0
+"ML EM (AIC on N)","S1",0
+"ML EM (BIC on N)","S1",0
+"ML softmax P-spline (AIC)","S1",0
+"ML softmax P-spline (BIC)","S1",0
+"Polynomial DMM (BIC)","S1",0
+"Sequential (corrected), N = 4","S1",0.0814221556886228
+"Thesis global, N = 4","S1",4.99001996007984e-06
+"Hermite one-sided, N = 4","S2",0.444680638722555
+"Hermite two-sided, N = 4","S2",0
+"LS cubic spline (AIC on N)","S2",0
+"LS cubic spline (BIC on N)","S2",0
+"LS P-spline, N = 20 (AIC)","S2",0
+"LS P-spline, N = 20 (BIC)","S2",0
+"ML EM (AIC on N)","S2",0
+"ML EM (BIC on N)","S2",0
+"ML softmax P-spline (AIC)","S2",0
+"ML softmax P-spline (BIC)","S2",0
+"Polynomial DMM (BIC)","S2",0
+"Sequential (corrected), N = 4","S2",0.0805688622754491
+"Thesis global, N = 4","S2",7.48502994011976e-06
+"Hermite one-sided, N = 4","S3",0.444151696606786
+"Hermite two-sided, N = 4","S3",0
+"LS cubic spline (AIC on N)","S3",0
+"LS cubic spline (BIC on N)","S3",0
+"LS P-spline, N = 20 (AIC)","S3",0
+"LS P-spline, N = 20 (BIC)","S3",0
+"ML EM (AIC on N)","S3",0
+"ML EM (BIC on N)","S3",0
+"ML softmax P-spline (AIC)","S3",0
+"ML softmax P-spline (BIC)","S3",0
+"Polynomial DMM (BIC)","S3",0
+"Sequential (corrected), N = 4","S3",0.0823802395209581
+"Thesis global, N = 4","S3",0

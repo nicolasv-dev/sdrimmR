@@ -1,0 +1,701 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bbm}
+\usepackage{graphicx,booktabs,multirow,xcolor}
+\usepackage{microtype,array}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\usepackage[round]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+\newtheorem{definition}{Definition}
+\newcommand{\A}{\mathcal{A}}
+\newcommand{\mi}{\mathbbm{1}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\pkg}[1]{\textsf{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\Pit}{\Pi_{\frac{t}{n}}}
+\DeclareMathOperator{\softmax}{softmax}
+\DeclareMathOperator{\tr}{tr}
+\makeatletter
+\newcommand{\inputtable}[1]{\@@input #1 }
+\newcommand{\inputnum}[1]{\@@input #1 \unskip}
+\makeatother
+
+\title{Drifting Markov models with matrix splines}
+\author{Nicolas Vergne\\[2pt]
+\small Universit\'e de Rouen--Normandie, Laboratoire de Math\'ematiques Rapha\"el Salem,
+UMR CNRS 6085\\
+\small \texttt{nicolas.vergne@univ-rouen.fr}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Drifting Markov models (DMMs) are non-homogeneous Markov chains whose transition matrix varies
+smoothly along a sequence: in the polynomial DMMs, the transition matrix $\Pit$ at position $t$
+of a sequence of length $n$ is a polynomial function of $t/n$. Polynomials are global functions and
+cannot represent local features of the heterogeneity of a sequence, such as local peaks or abrupt
+changes of composition. We introduce \emph{spline drifting Markov models}, in which $t/n \mapsto
+\Pit$ is a matrix-valued polynomial spline: the sequence is cut into $N$ segments, the transition
+matrix is a matrix polynomial on each segment, and the pieces are glued at the knots with
+continuity conditions. To our knowledge, splines of matrices have never been used to model the
+transition matrices of a Markov chain. We present a general model of any degree $d$ with
+continuous derivatives of order $0, \ldots, d-1$ (SpM) and two cubic models with continuous first
+derivative, written in a power basis (SpH) and in a Hermite basis (Spl). We give least squares
+estimators, computed in closed form in a B-spline basis or by forward--backward block updates
+along the segments, penalized (P-spline) least squares estimators, and maximum likelihood
+estimators that guarantee stochastic transition matrices, computed by an EM algorithm or by
+Newton--Raphson with a multinomial logistic link. The estimators are fast: a few seconds for a
+bacterial genome of 4.6 million bases. Simulations show that spline DMMs are as accurate as
+polynomial DMMs for smooth global drifts and much more accurate for local features. On the genome
+of the phage lambda and on the genome of \emph{Escherichia coli}, spline DMMs reveal local peaks of
+composition and the abrupt switches of the GC skew at the origin and at the terminus of replication,
+which polynomial DMMs smooth out.
+
+\medskip\noindent\textbf{Keywords:} drifting Markov models, non-homogeneous Markov chains, matrix
+splines, B-splines, P-splines, EM algorithm, multinomial logistic regression, DNA sequences.
+\end{abstract}
+
+%% =====================================================================
+\section{Introduction}\label{sec:intro}
+
+Markov chains are the basic models of sequences of discrete events, in particular of biological
+sequences. Their homogeneity along the sequence is however rarely satisfied: the composition of a
+genome varies along it, alternating for instance GC-rich and GC-poor regions. Hidden Markov models
+\citep{Churchill1989} cut a sequence into homogeneous regions; drifting Markov models
+\citep[DMMs,][]{Ver08,VergneThese,BaVe2018} take another point of view and let the transition
+matrix vary smoothly from the beginning to the end of the sequence. In the polynomial DMM of degree
+$d$ of \citet{Ver08}, the transition matrix at position $t$ of a sequence $X_0, \ldots, X_n$ is a
+matrix polynomial
+\begin{equation}\label{eq:poly}
+\Pit = \sum_{j=0}^{d} \left(\frac{t}{n}\right)^{j} M_j ,
+\end{equation}
+or equivalently the Lagrange interpolation of $d+1$ ``support'' transition matrices
+$\Pi_{0}, \Pi_{1/d}, \ldots, \Pi_{1}$. These models are implemented in the \textsf{R} package
+\pkg{drimmR} \citep{drimmR} and have been generalized to other basis functions and to a logistic
+link by \citet{DuVeBaNu}.
+
+A polynomial is a global function: its behaviour in one region constrains it everywhere, high
+degrees produce oscillations, and local features of a sequence, such as a local peak or an abrupt
+but continuous change of composition, can only be captured with a very large degree. The classical
+answer of numerical analysis and nonparametric regression is to use splines
+\citep{deBoor,Wahba1990}: piecewise polynomials glued at knots with continuity conditions, which
+combine the flexibility of local fits with the smoothness of polynomials. In this paper, we apply
+this idea, proposed in the thesis of \citet[chapter 1.3]{VergneThese}, to the transition matrices
+of a drifting Markov chain: we consider \emph{matrix splines}, i.e., functions $t/n \mapsto \Pit$
+that are matrix polynomials on each segment of the sequence and that are glued at the knots.
+Matrix splines have been used for the numerical solution of matrix differential equations
+\citep{defez}, but, to our knowledge, never to model the transition matrices of a Markov chain.
+
+Section~\ref{sec:model} defines the spline DMMs: a general model SpM of any degree $d$ and two
+cubic models SpH and Spl, with the notations of \citet{VergneThese}. Section~\ref{sec:estimation}
+gives least squares and maximum likelihood estimators, whose algorithms are detailed in
+Appendix~\ref{app:algo}. Section~\ref{sec:simu} reports a simulation study and the computing times,
+and Section~\ref{sec:appli} two applications to phage and bacterial genomes, in which spline DMMs
+reveal local features that polynomial DMMs miss.
+
+%% =====================================================================
+\section{Spline drifting Markov models}\label{sec:model}
+
+\subsection{Drifting Markov models}
+
+Let $\A$ be a finite alphabet with $s$ letters, $k \geq 0$ an integer and $X_0, \ldots, X_n$ a
+sequence on $\A$. A drifting Markov model of order $k$ is a non-homogeneous Markov chain of order
+$k$ with transition matrices
+\[
+\Pit(u, v) = P\left(X_t = v \mid X_{t-k} \cdots X_{t-1} = u\right),
+\qquad u \in \A^k,\ v \in \A,\ t = k, \ldots, n,
+\]
+where $t/n \mapsto \Pit$ belongs to a given family of functions with values in the $s^k \times s$
+stochastic matrices. As in \citet{VergneThese}, we write
+$\mi_{u} = \mi_{\{X_{t-k}\cdots X_{t-1} = u\}}$, $\mi_{v} = \mi_{\{X_t = v\}}$ and
+$\mi_{uv} = \mi_{\{X_{t-k}\cdots X_{t} = uv\}}$.
+
+\subsection{Segments and knots}
+
+Let $N \geq 1$ be a number of segments and $0 = \alpha_0 < \alpha_1 < \cdots < \alpha_N = n$ the
+knots (positions in the sequence; uniform knots $\alpha_i \approx i n/N$ by default). A spline DMM
+is defined by a transition matrix $\Pi^i_{\frac{t}{n}}$ on each segment $i$,
+\[
+\Pit = \Pi^i_{\frac{t}{n}} \quad \mbox{for } t \in [\alpha_{i-1}, \alpha_i], \qquad i = 1, \ldots, N,
+\]
+which is a matrix polynomial of $t/n$, the pieces being glued at the interior knots
+$\alpha_1, \ldots, \alpha_{N-1}$ by continuity conditions on $\Pit$ and on its derivatives. Each
+entry $t/n \mapsto \Pit(u, v)$ is then a polynomial spline in the usual sense \citep{deBoor}.
+
+\subsection{The general model SpM}
+
+\begin{definition}[SpM]\label{def:spm}
+A spline DMM of degree $d \geq 0$ with $N$ segments (model SpM) is defined by
+\[
+\Pi^{i}_{\frac{t}{n}} = M_{0}^{i} + \frac{t}{n} M_{1}^{i} + \cdots + \frac{t^d}{n^d} M_{d}^{i},
+\qquad i = 1, \ldots, N,
+\]
+where the $s^k \times s$ matrices $M_j^i$ satisfy the $(N-1)d$ continuity conditions of the
+derivatives of order $j = 0, \ldots, d-1$ at the interior knots,
+\begin{equation}\label{eq:constraints}
+\sum_{l=j}^{d} \frac{l!}{(l-j)!}\left(\frac{\alpha_i}{n}\right)^{l-j}
+\left( M_{l}^{i} - M_{l}^{i+1} \right) = 0,
+\qquad i = 1, \ldots, N-1,\ j = 0, \ldots, d-1,
+\end{equation}
+and $\sum_{v} M_0^i(u, v) = 1$, $\sum_v M_j^i(u, v) = 0$ for $j \geq 1$, so that the rows of
+$\Pit$ sum to one.
+\end{definition}
+
+The model has $N(d+1)$ matrices of parameters subject to $(N-1)d$ matrix constraints, hence
+$N + d$ free matrices and $s^k (s-1)(N + d)$ free parameters. Particular cases are: $N = 1$, the
+polynomial DMM~\eqref{eq:poly} of degree $d$; $d = 0$, a chain which is homogeneous on each segment
+(a hidden Markov model whose hidden path is known); $d = 1$, a piecewise linear drift between the
+transition matrices $\Pi_{\alpha_0/n}, \ldots, \Pi_{\alpha_N/n}$ at the knots, which generalizes
+the linear DMM between two support matrices. The usual choice of nonparametric regression is
+$d = 3$, i.e., cubic splines with continuous second derivative. More generally, the continuity
+conditions can be limited to the derivatives of order $0, \ldots, r$, $-1 \leq r \leq d - 1$
+\citep[remark of chapter 1.3]{VergneThese}; the model then has $d + 1 + (N-1)(d - r)$ free
+matrices.
+
+\subsection{The cubic models SpH and Spl}
+
+The thesis also considered cubic matrix splines whose first derivative only is continuous.
+
+\begin{definition}[SpH]\label{def:sph}
+On each segment $i = 1, \ldots, N$,
+\[
+\Pi^{i}_{\frac{t}{n}} = H_0^i + \frac{t}{n} H_1^i + \frac{t^2}{n^2} H_2^i + \frac{t^3}{n^3} H_3^i,
+\]
+with $\Pi^{i}_{\frac{\alpha_i}{n}} = \Pi^{i+1}_{\frac{\alpha_i}{n}}$ and
+$(\Pi^{i})'_{\frac{\alpha_i}{n}} = (\Pi^{i+1})'_{\frac{\alpha_i}{n}}$,
+$i = 1, \ldots, N-1$.
+\end{definition}
+
+\begin{definition}[Spl]\label{def:spl}
+Let $a(x) = 2x^3 - 3x^2 + 1$, $b(x) = x^3 - 2x^2 + x$, $c(x) = -2x^3 + 3x^2$ and
+$d(x) = -x^3 + x^2$, which satisfy $a(0) = 1$, $b'(0) = 1$, $c(1) = 1$, $d'(1) = -1$, the other
+values and derivatives at $0$ and $1$ being zero. On each segment $i$, with
+$\kappa_i = (t - \alpha_{i-1})/(\alpha_i - \alpha_{i-1})$,
+\[
+\Pi^{i}_{\frac{t}{n}} = A_i\, a(\kappa_i) + B_i\, b(\kappa_i) + C_i\, c(\kappa_i) + D_i\, d(\kappa_i),
+\]
+with the continuity conditions $C_i = A_{i+1}$ and
+$D_i = \frac{\alpha_{i-1} - \alpha_i}{\alpha_{i+1} - \alpha_i} B_{i+1}$, $i = 1, \ldots, N-1$.
+\end{definition}
+
+In Spl, $A_i = \Pi_{\alpha_{i-1}/n}$ is the transition matrix at the knot $\alpha_{i-1}$ and $B_i$
+its derivative with respect to $\kappa_i$; with $A_{N+1} = C_N$ and $B_{N+1} = D_N$, the model is
+parametrized by the $2(N+1)$ matrices $A_1, B_1, \ldots, A_{N+1}, B_{N+1}$. SpH and Spl are two
+parametrizations of the \emph{same} model, the cubic matrix splines with continuous first
+derivative, which have $2(N+1)$ free matrices, i.e., $s^k(s-1)\,2(N+1)$ free parameters. This model
+differs from SpM with $d = 3$, whose second derivative is also continuous ($N + 3$ free matrices):
+it allows a jump of the second derivative at each knot and is slightly more flexible. In the
+notation of SpM, it is the case $d = 3$, $r = 1$. The power basis of SpH is natural for an
+estimation segment by segment, the Hermite basis of Spl for an estimation knot by knot
+(Section~\ref{sec:sph}).
+
+\subsection{B-spline representation}
+
+All these models are linear in their parameters. For the computations, we use the B-spline basis
+$B_1, \ldots, B_p$ of the splines of degree $d$ with continuous derivatives of order
+$0, \ldots, r$ at the knots \citep{deBoor}: with the knot sequence
+$(0^{(d+1)}, (\alpha_1/n)^{(d-r)}, \ldots, (\alpha_{N-1}/n)^{(d-r)}, 1^{(d+1)})$, where the
+exponents are multiplicities, $p = d + 1 + (N-1)(d - r)$, and any spline DMM (SpM: $r = d - 1$;
+SpH and Spl: $d = 3$, $r = 1$) is written
+\begin{equation}\label{eq:basis}
+\Pit = \sum_{j=1}^{p} B_j\!\left(\frac{t}{n}\right) \Theta_j, \qquad \Theta_j \in \R^{s^k \times s},
+\quad \sum_v \Theta_j(u, v) = 1 .
+\end{equation}
+B-splines are non-negative, have local supports of at most $d+1$ segments and sum to one
+(Figure~\ref{fig:bases}). Equation~\eqref{eq:basis} makes the matrix nature of the model explicit:
+a spline DMM is a combination of a few matrices $\Theta_j$ with weights that vary along the
+sequence. If the $\Theta_j$ are stochastic, $\Pit$ is a convex combination of stochastic matrices,
+hence a transition matrix, for all $t$; with $d = 1$, the $\Theta_j$ are the transition matrices at
+the knots.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig/bases.pdf}
+\caption{Basis functions of the cubic matrix splines with $N = 4$ uniform segments: B-splines of the
+model SpM ($d = 3$, 7 functions: a spline DMM is a combination of 7 matrices), and Hermite functions
+of the model Spl (value $A_i$ and slope $B_i$ at each of the 5 knots, 10 functions).}
+\label{fig:bases}
+\end{figure}
+
+%% =====================================================================
+\section{Estimation}\label{sec:estimation}
+
+\subsection{Least squares criterion}
+
+As in \citet{Ver08}, the models are first estimated by minimizing the least squares criterion
+\begin{equation}\label{eq:ls}
+f(\Pi) = \sum_{t=k}^{n} \sum_{u \in \A^k} \mi_{u} \sum_{v \in \A}
+\left( \Pit(u, v) - \mi_{v} \right)^2 ,
+\end{equation}
+which decouples over the contexts $u$ and the letters $v$. For the basis~\eqref{eq:basis} and a
+context $u$, let $B(x) = (B_1(x), \ldots, B_p(x))^\top$,
+$\theta_v = (\Theta_1(u,v), \ldots, \Theta_p(u,v))^\top$ and
+\[
+G_u = \sum_{t=k}^{n} \mi_u\, B\!\left(\tfrac{t}{n}\right) B\!\left(\tfrac{t}{n}\right)^\top,
+\qquad
+R_u(\cdot, v) = \sum_{t=k}^{n} \mi_{uv}\, B\!\left(\tfrac{t}{n}\right).
+\]
+The criterion of the context $u$ is $\sum_v (\theta_v^\top G_u \theta_v - 2\theta_v^\top
+R_u(\cdot, v))$ plus a constant, and the least squares estimator is
+\begin{equation}\label{eq:closed}
+\widehat\Theta(u) = G_u^{-1} R_u .
+\end{equation}
+
+\begin{proposition}[Stochasticity]\label{prop:rowsum}
+If $G_u$ is invertible, the rows of the least squares estimator of $\Pit$ sum to one for all $t$.
+\end{proposition}
+
+\begin{proof}
+Let $c \in \R^p$ be the coefficients of the constant function $1$ (for B-splines,
+$c = (1, \ldots, 1)^\top$). Then $\sum_v R_u(\cdot, v) = \sum_t \mi_u B(t/n) = G_u c$ since
+$B(t/n)^\top c = 1$. Summing the normal equations $G_u \hat\theta_v = R_u(\cdot, v)$ over $v$ gives
+$\sum_v \hat\theta_v = c$, hence $\sum_v \widehat\Pi_{t/n}(u, v) = B(t/n)^\top c = 1$.
+\end{proof}
+
+As for polynomial DMMs \citep{Ver08}, the entries of $\widehat\Pi_{t/n}$ are not constrained to be
+non-negative; negative values, if any, are set to zero and the rows renormalized. The maximum
+likelihood estimators of Section~\ref{sec:ml} avoid this step.
+
+\subsection{Model SpM}\label{sec:spm}
+
+The least squares estimator of the model SpM is~\eqref{eq:closed} with the B-splines of degree $d$
+and simple knots. \citet{VergneThese} computes it in the power basis of Definition~\ref{def:spm}
+with Lagrange multipliers: the minimization of~\eqref{eq:ls} under the
+constraints~\eqref{eq:constraints} leads, for each context, to the linear system
+\begin{equation}\label{eq:kkt}
+\begin{pmatrix} \Sigma_1 & \Sigma_2 \\ \Sigma_3 & 0 \end{pmatrix}
+\begin{pmatrix} M \\ \lambda \end{pmatrix} =
+\begin{pmatrix} R \\ 0 \end{pmatrix}
+\end{equation}
+of size $N(d+1) + d(N-1)$, where $\Sigma_2 = \Sigma_3^\top$ contains the coefficients
+of~\eqref{eq:constraints} and $\Sigma_1$ is block diagonal with the blocks
+\[
+\Big(2\sum_{t \in [\alpha_{i-1}, \alpha_i]} \mi_u \left(\tfrac{t}{n}\right)^{j+l}\Big)_{0 \leq j,l \leq d},
+\qquad i = 1, \ldots, N.
+\]
+
+\begin{remark}
+The system~\eqref{eq:kkt} characterizes the minimizer of a convex quadratic function on the affine
+space defined by the constraints: the estimator of the thesis is exactly the least squares
+estimator~\eqref{eq:closed}, and the two computations agree to $10^{-10}$ in our experiments. The
+B-spline form is preferable for many knots or high degrees: its Gram matrix $G_u$ is banded, of
+size $N + d$ instead of $N(d+1) + d(N-1)$, and well conditioned (reciprocal condition number about
+$10^{-2}$ whatever $N$, against $10^{-8}$ for $N = 4$ and $10^{-14}$ for $N = 32$ for the
+system~\eqref{eq:kkt} with $d = 3$ on the phage lambda).
+\end{remark}
+
+\paragraph{P-splines.} Following \citet{EilersMarx1996}, a large number of uniform segments (e.g.,
+$N = 20$ to $100$) can be used with a roughness penalty on the B-spline coefficients:
+\begin{equation}\label{eq:pspline}
+\widehat\Theta(u) = \left( G_u + \lambda D_q^\top D_q \right)^{-1} R_u ,
+\end{equation}
+where $D_q$ is the matrix of differences of order $q$ ($q = 2$ by default) and $\lambda \geq 0$
+controls the smoothness. Since $D_q c = 0$, Proposition~\ref{prop:rowsum} still holds. When
+$\lambda \to \infty$, the estimator tends to a polynomial DMM of degree $q - 1$. The effective
+number of parameters is $(s-1)\sum_u \tr\{(G_u + \lambda D_q^\top D_q)^{-1} G_u\}$
+\citep{Ruppert2003,Wood2017}. The choice of the knots then becomes unimportant.
+
+\subsection{Models SpH and Spl}\label{sec:sph}
+
+The least squares estimator of SpH and Spl is~\eqref{eq:closed} in the cubic B-spline basis with
+double interior knots. \citet{VergneThese} proposed to estimate these models by ``allers et
+retours'' along the sequence, the continuity conditions being used to propagate the estimation from
+one segment to the next. Each step re-estimates the parameters of one knot, the others being
+fixed. We use both segments adjacent to the knot:
+\begin{itemize}
+\item \emph{Spl} (Algorithm~\ref{alg:spl}): the value $A_m$ and the slope $B_m$ at the knot
+  $\alpha_{m-1}$ are re-estimated by least squares on the two segments $m-1$ and $m$ that contain
+  this knot, the parameters of the neighbouring knots being fixed ($2 \times 2$ systems);
+\item \emph{SpH} (Algorithm~\ref{alg:sph}): the two segments adjacent to the knot are re-estimated
+  jointly in the power basis, with the continuity of the value and of the derivative at this knot,
+  and the equality of the value and of the derivative with the fixed neighbouring segments at the
+  two other ends (linear systems of size at most 14).
+\end{itemize}
+An ``aller'' updates the knots $\alpha_0, \alpha_1, \ldots, \alpha_N$ and a ``retour'' the knots
+$\alpha_N, \ldots, \alpha_0$.
+
+\begin{proposition}[Convergence]\label{prop:gs}
+Each step of Algorithms~\ref{alg:spl} and~\ref{alg:sph} minimizes the criterion~\eqref{eq:ls} with
+respect to the value and the derivative of the spline at one knot. If the Gram matrix of the model
+is positive definite, the allers et retours converge to the least squares estimator~\eqref{eq:closed}
+of the cubic matrix splines with continuous first derivative, whatever the initialization, and both
+algorithms have the same limit.
+\end{proposition}
+
+\begin{proof}
+In both algorithms, the free parameters of the update of a knot are the value and the derivative
+of the spline at this knot, the rest of the spline being fixed: each step is the exact minimization
+of the convex quadratic criterion over one block of coordinates of the Hermite parametrization. The
+algorithm is therefore the block Gauss--Seidel method for the normal equations, whose matrix is
+symmetric positive definite, and it converges to their unique solution
+\citep[Section 11.2]{GolubVanLoan}. The limit is the least squares estimator, which does not depend
+on the parametrization.
+\end{proof}
+
+\begin{remark}
+In the thesis, each knot was re-estimated with the data of a \emph{single} adjacent segment (the
+segment that follows the knot during an aller, the one that precedes it during a retour). This
+version does not minimize the criterion with respect to the parameters of the knot and does not
+converge: an error on the value and the derivative at a knot is multiplied by
+$(9 + 2\sqrt{19})/10 \approx 1.77$ at the next knot (Appendix~\ref{app:diverge}). Using the two
+adjacent segments solves the problem. Since the limit has the closed form~\eqref{eq:closed}, the
+allers et retours are mostly useful when the B-spline machinery is not available; SpH converges in
+a few sweeps, Spl needs more sweeps, but both are fast (Table~\ref{tab:time}).
+\end{remark}
+
+\subsection{Maximum likelihood}\label{sec:ml}
+
+The log-likelihood of a sequence, conditional on its first $k$ letters, is
+\[
+\ell(\Pi) = \sum_{t=k}^{n} \sum_{u, v} \mi_{uv} \log \Pit(u, v).
+\]
+Two maximum likelihood estimators guarantee stochastic transition matrices.
+
+\paragraph{Stochastic B-spline coefficients (EM).} In the representation~\eqref{eq:basis}, we
+maximize $\ell$ under the constraints that the matrices $\Theta_j$ are stochastic. $\Pit$ is then a
+mixture of the transition matrices $\Theta_1, \ldots, \Theta_p$ with known weights $B_j(t/n)$, as in
+the linear DMMs of \citet{DuVeBaNu}, and the EM algorithm \citep{Dempster1977} applies
+(Algorithm~\ref{alg:em}): with the responsibilities
+$w_{tj} = B_j(t/n)\Theta_j(u_t, X_t) / \Pit(u_t, X_t)$, where $u_t$ is the context at position $t$,
+the update is $\Theta_j(u, v) \propto \sum_t \mi_{uv} w_{tj}$. Each iteration increases the
+likelihood and keeps the constraints. The constraint $\Theta_j \geq 0$ is slightly stronger than
+$\Pit \geq 0$, but it is the natural sufficient condition.
+
+\paragraph{Logistic link (softmax).} As in the generalized linear DMMs of \citet{DuVeBaNu},
+\[
+\Pit(u, \cdot) = \softmax\Big( \sum_{j=1}^{p} B_j\!\left(\tfrac{t}{n}\right) \beta_j(u, \cdot) \Big),
+\qquad \beta_j(u, s) = 0 ,
+\]
+a multinomial logistic regression of $X_t$ on the B-splines of $t/n$ within each context
+\citep{Agresti2013}. We maximize the penalized log-likelihood
+$\ell(\beta) - \frac{\lambda}{2}\sum_v \beta_{\cdot v}^\top D_q^\top D_q \beta_{\cdot v}$, which is
+concave, by Newton--Raphson with a line search (Algorithm~\ref{alg:softmax}); the effective number
+of parameters is $\tr\{(H + \lambda P)^{-1}H\}$, with $H$ the observed information and
+$P = I_{s-1} \otimes D_q^\top D_q$.
+
+\subsection{Model selection}
+
+The number of segments $N$, the degree $d$ and the penalty $\lambda$ are chosen by AIC or BIC
+\citep{Schwarz1978}, with $s^k(s-1)(N + d)$ free parameters for SpM, $s^k(s-1)\,2(N+1)$ for SpH and
+Spl, and the effective number of parameters for penalized estimators. BIC targets the
+identification of a finite-dimensional model and favours a parsimonious description of the global
+drift; AIC targets the estimation of $\Pit$ and keeps the local features
+(Sections~\ref{sec:simu} and~\ref{sec:appli}). Nested models can be compared by likelihood ratio
+tests: the polynomial DMM of degree $d$ is nested in the SpM models of degree $d$, and the SpM model
+with $N$ uniform segments is nested in the model with $N'$ uniform segments when $N'$ is a multiple
+of $N$.
+
+%% =====================================================================
+\section{Simulation study}\label{sec:simu}
+
+The models and estimators of this paper are implemented in the C++ program DRIMM~2.6
+\citep{DRIMM26} (models SpM, SpH and Spl, least squares) and in the \textsf{R} package
+\pkg{sdrimmR} \citep{sdrimmR}, whose core is written in C++ (all the estimators). The software will
+be described elsewhere; all the results below were obtained with \pkg{sdrimmR}.
+
+\paragraph{Design.} We simulated sequences of length $n + 1$, $n \in \{10\,000, 40\,000\}$, from
+first order DMMs on $\A = \{a, c, g, t\}$ for three drifts:
+\begin{itemize}
+\item[S1] quadratic drift $\Pit = (1-x)^2 P_0 + 2x(1-x) P_{1/2} + x^2 P_1$, $x = t/n$, a polynomial
+DMM of degree 2;
+\item[S2] fast transition $\Pit = (1 - w(x)) P_0 + w(x) P_1$ with
+$w(x) = 1/(1 + \exp(-(x - 0.6)/0.02))$, a smooth but steep change of regime around $x = 0.6$;
+\item[S3] oscillation $\Pit = (1 - w(x)) P_0 + w(x) P_1$ with $w(x) = (1 + \sin(4\pi x))/2$.
+\end{itemize}
+The matrices $P_0, P_{1/2}, P_1$ have entries between $0.15$ and $0.40$. For each scenario and
+length, 50 sequences were simulated, and the estimators were compared through the mean squared
+error
+\[
+\mathrm{L}_2 = \frac{1}{|T|} \sum_{t \in T} \frac{1}{s^k} \sum_{u, v}
+\left( \widehat\Pi_{t/n}(u,v) - \Pit(u,v) \right)^2
+\]
+on 401 equally spaced positions $T$. The estimators are: the polynomial DMM with $d \in \{1,
+\ldots, 6\}$ selected by BIC; SpM with $N = 4$, $d = 3$ (least squares); SpH/Spl with $N = 4$ (least
+squares, two-sided allers et retours); SpM least squares with $d = 3$ and $N \in \{1, \ldots, 12\}$
+selected by BIC or AIC; SpM P-spline least squares with $N = 20$, $q = 2$ and
+$\lambda \in \{10^0, 10^{0.5}, \ldots, 10^5\}$ selected by BIC or AIC; SpM maximum likelihood by EM
+($d = 3$, $N$ selected); SpM penalized maximum likelihood with the logistic link ($N = 20$,
+$\lambda$ selected).
+
+\begin{table}[t]
+\centering\small
+\caption{Mean $\mathrm{L}_2$ error ($\times 10^4$) over 50 replications, and mean number of
+parameters (effective for penalized estimators) for $n = 40\,000$ in S1 / S2 / S3.}
+\label{tab:simu}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrc}
+\toprule
+& \multicolumn{2}{c}{S1 quadratic} & \multicolumn{2}{c}{S2 transition} & \multicolumn{2}{c}{S3 oscillation} & parameters \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Estimator & $n = 10^4$ & $4 \cdot 10^4$ & $10^4$ & $4 \cdot 10^4$ & $10^4$ & $4 \cdot 10^4$ & S1 / S2 / S3 \\
+\midrule
+\inputtable{out/table_sim.tex}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\input{out/simu_text.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig/boxplots.pdf}
+\caption{$\mathrm{L}_2$ errors ($\times 10^4$, log scale) over 50 replications, $n = 40\,000$.
+Mean numbers of parameters: polynomial DMM 26 / 50 / 72; SpM, $N = 4$, $d = 3$: 84;
+SpH/Spl, $N = 4$: 120; SpM LS, $N$ by AIC: 49 / 111 / 93; SpM P-spline LS (AIC):
+43 / 108 / 108; SpM EM, $N$ by AIC: 49 / 113 / 99; SpM softmax (AIC):
+45 / 112 / 119 (S1 / S2 / S3).}
+\label{fig:box}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig/example_S2.pdf}
+\caption{One sequence of scenario S2 ($n = 20\,000$), context $u = a$, one panel per letter $v$:
+true transition probability $\Pi_{t/n}(a, v)$ (dashed); estimates by SpM with the logistic link,
+$N = 20$ and $\lambda$ selected by AIC (79.3 effective parameters), by the
+polynomial DMM selected by BIC (24, degree 1 parameters) and by SpM with $N = 4$,
+$d = 3$ (84 parameters); local transition frequencies in windows of 1000 positions (grey points).}
+\label{fig:exS2}
+\end{figure}
+
+\paragraph{Computing times.} All the estimators are fast (Table~\ref{tab:time}): the sufficient
+statistics are computed in one pass over the sequence and the B-spline design is banded (at most
+$d + 1$ non-zero functions at each position). For a sequence of one million letters, the least
+squares estimators of a cubic SpM with 20 segments take about one second, EM and Newton--Raphson
+one to three seconds. The allers et retours of SpH and Spl cost little: the sums are computed once
+and each sweep only solves $N + 1$ small systems per context, so that the 200 sweeps that Spl needs
+to converge (against about 5 for SpH) are as fast as a closed form computation. In the simulation study, the whole selection procedure for one sequence of
+length $40\,000$ (12 values of $N$ or 11 values of $\lambda$) took 0.35 s for the least squares estimators, 0.46 s for the P-splines, 1.51 s for EM and 1.29 s for the logistic link (medians).
+
+\begin{table}[t]
+\centering\small
+\caption{Computing times (seconds) of one fit of a first order model with $N = 20$ segments on a
+simulated sequence of length $n$ (\pkg{sdrimmR}; DRIMM~2.6, which also reads the sequence file and
+writes the results).}
+\label{tab:time}
+\begin{tabular}{lrrr}
+\toprule
+Estimator & $n = 10^4$ & $n = 10^5$ & $n = 10^6$ \\
+\midrule
+\inputtable{out/table_time.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% =====================================================================
+\section{Applications}\label{sec:appli}
+
+\subsection{Phage lambda}\label{sec:lambda}
+
+We fitted first order models to the complete genome of the phage lambda ($48\,502$ bp), the example
+of \citet{Ver08} and of the thesis. Table~\ref{tab:lambda} compares polynomial DMMs ($d \leq 7$)
+with spline DMMs: SpM with $N = 4$, $d = 3$; SpH/Spl and SpM estimated by EM with
+$N = 2, \ldots, 30$ uniform segments; SpM with the logistic link with $N \in \{20, 40, 80\}$ and
+$\lambda \in \{10^{-1}, 10^{-0.5}, \ldots, 10^4\}$; each family is selected by BIC or AIC.
+
+\begin{table}[t]
+\centering\small
+\caption{Phage lambda, order $k = 1$: log-likelihood, (effective) number of parameters, AIC and
+BIC.}
+\label{tab:lambda}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllrrrr}
+\toprule
+Model & & & log-lik. & param. & AIC & BIC \\
+\midrule
+\inputtable{out/table_lambda.tex}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\input{out/lambda_text.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig/lambda.pdf}
+\caption{Phage lambda, one panel per nucleotide $v$: probability $P(X_t = v)$ along the genome under
+SpM with the logistic link ($N = 80$, $\lambda = 10^{1.0}$, 395.6 effective parameters) and SpM estimated by EM
+($N = 21$, 288 parameters), both selected by AIC, and under the polynomial DMM selected by BIC
+(degree 5, 72 parameters); grey: frequencies of $v$ in sliding windows of 2000 positions.}
+\label{fig:lambda}
+\end{figure}
+
+\subsection{GC skew of Escherichia coli}\label{sec:ecoli}
+
+In bacteria, the two strands of the chromosome are replicated differently and the leading strand is
+enriched in G relative to C: the GC skew $(G - C)/(G + C)$ changes sign at the origin and at the
+terminus of replication \citep{Lobry1996}. This is a typical drift with abrupt changes. We fitted
+first order models to the complete genome of \emph{Escherichia coli} K-12 MG1655
+\citep{Blattner1997} ($n + 1 = 4,639,221$ bp): polynomial DMMs ($d \leq 8$), SpM
+estimated by EM ($d = 3$, $N \in \{5, 10, 20, 40, 80, 160\}$) and SpM with the logistic link
+($N \in \{50, 100, 200\}$, $\lambda \in \{10^0, \ldots, 10^5\}$).
+
+\begin{table}[t]
+\centering\small
+\caption{\emph{Escherichia coli} K-12, order $k = 1$: log-likelihood, (effective) number of
+parameters, AIC and BIC.}
+\label{tab:ecoli}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllrrrr}
+\toprule
+Model & & & log-lik. & param. & AIC & BIC \\
+\midrule
+\inputtable{out/table_ecoli.tex}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\input{out/ecoli_text.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig/ecoli.pdf}
+\caption{\emph{Escherichia coli} K-12: GC skew $(P(X_t = g) - P(X_t = c))/(P(X_t = g) + P(X_t = c))$
+of the stationary laws of $\Pit$ under the polynomial DMM selected by AIC
+(degree 8, 108 parameters), SpM with the logistic link selected by BIC ($N = 50$, $\lambda = 10^{5}$, 105.3 effective parameters)
+and SpM with the logistic link, $N = 100$, $\lambda = 100$ (728.4 effective parameters); grey: GC
+skew in sliding windows of 50 kb. Dashed lines: terminus (\emph{dif} site) and origin
+(\emph{oriC}) of replication.}
+\label{fig:ecoli}
+\end{figure}
+
+%% =====================================================================
+\section{Discussion}\label{sec:discussion}
+
+Spline drifting Markov models extend polynomial DMMs by replacing a global matrix polynomial by a
+matrix spline. They keep the interpretability and the small number of parameters of DMMs, a spline
+DMM being a combination of a few transition matrices with known weights along the sequence, and
+they gain the ability to represent local features: local peaks of composition in the phage lambda,
+abrupt switches of the GC skew of \emph{E. coli}. All the estimators are fast, and the penalized and
+maximum likelihood versions make the models easy to use: with many knots and a penalty selected by
+an information criterion, the delicate choice of the knots disappears.
+
+Several extensions are natural: free knots \citep{Jupp1978} or adaptive penalties for drifts with
+both smooth and abrupt parts; confidence bands for $\Pit$ from the (penalized) information matrix;
+reliability measures and word probabilities under spline DMMs, as for polynomial DMMs
+\citep{BaVe2018}; relative positions for sets of sequences of different lengths; and hidden Markov
+models whose hidden states are spline DMMs.
+
+\bibliographystyle{plainnat}
+\bibliography{SplineDMM}
+
+\clearpage
+\appendix
+
+%% =====================================================================
+\section{Algorithms}\label{app:algo}
+
+All the algorithms are run independently for each context $u$;
+$\mathcal{T}_u = \{t : X_{t-k} \cdots X_{t-1} = u\}$, and $G_u$, $R_u$ are defined in
+Section~\ref{sec:estimation}. Segment $i$ is $[\alpha_{i-1}, \alpha_i]$.
+
+\begin{algorithm}[H]
+\caption{Two-sided allers et retours for Spl (Hermite basis; block Gauss--Seidel,
+\citealp[Section 11.2]{GolubVanLoan})}\label{alg:spl}
+\begin{algorithmic}[1]
+\Require knots $\alpha_0 < \cdots < \alpha_N$, number of allers et retours $N_{ar}$
+\State \textbf{Initialization:} estimate $(A_1, B_1, A_2, B_2)$ by least squares on segment 1; for
+$i = 2, \ldots, N$, estimate $(A_{i+1}, B_{i+1})$ by least squares on segment $i$ given
+$(A_i, B_i)$ (this gives a first $C^1$ spline)
+\For{$r = 1, \ldots, N_{ar}$}
+  \For{$m = 1, 2, \ldots, N+1$, then $m = N+1, N, \ldots, 1$} \Comment{aller, then retour}
+    \State $\mathcal{G} \gets 0 \in \R^{2 \times 2}$, $\mathcal{R} \gets 0$
+      \Comment{normal equations of $(A_m, B_m)$}
+    \If{$m \leq N$} add the least squares terms of segment $m$, on which $(A_m, B_m)$ multiply
+      $(a, b)$, with $(A_{m+1}, B_{m+1})$ fixed \EndIf
+    \If{$m \geq 2$} add the least squares terms of segment $m-1$, on which $(A_m, B_m)$ multiply
+      $(c, \frac{\alpha_{m-2} - \alpha_{m-1}}{\alpha_m - \alpha_{m-1}}\, d)$, with
+      $(A_{m-1}, B_{m-1})$ fixed \EndIf
+    \State $(A_m, B_m) \gets \mathcal{G}^{-1}\mathcal{R}$
+      \Comment{exact minimization of~\eqref{eq:ls} in $(A_m, B_m)$}
+  \EndFor
+\EndFor
+\State \Return $A_1, B_1, \ldots, A_{N+1}, B_{N+1}$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{Two-sided allers et retours for SpH (power basis)}\label{alg:sph}
+\begin{algorithmic}[1]
+\Require knots, $N_{ar}$; $c(x) = (1, x, x^2, x^3)$, $c'(x) = (0, 1, 2x, 3x^2)$
+\State \textbf{Initialization:} estimate $H^1, H^2$ jointly on segments 1 and 2 with the $C^1$
+conditions at $\alpha_1$; for $i = 2, \ldots, N-1$, estimate $H^{i+1}$ on segment $i+1$ under
+$c(\alpha_i/n)H^{i+1} = c(\alpha_i/n)H^{i}$ and $c'(\alpha_i/n)H^{i+1} = c'(\alpha_i/n)H^{i}$
+\For{$r = 1, \ldots, N_{ar}$}
+  \For{$m = 0, \ldots, N$, then $m = N, \ldots, 0$} \Comment{knot $\alpha_m$}
+    \State unknowns: $H^m$ (if $m \geq 1$) and $H^{m+1}$ (if $m \leq N-1$)
+    \State constraints: $C^1$ at $\alpha_m$ between $H^m$ and $H^{m+1}$; value and derivative of
+      $H^m$ at $\alpha_{m-1}$ equal to those of $H^{m-1}$ (if $m \geq 2$); value and derivative of
+      $H^{m+1}$ at $\alpha_{m+1}$ equal to those of $H^{m+2}$ (if $m \leq N-2$)
+    \State minimize~\eqref{eq:ls} on segments $m$ and $m+1$ under these constraints (Lagrange
+      multipliers, linear system of size $\leq 14$)
+  \EndFor
+\EndFor
+\State \Return $H^1, \ldots, H^N$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{EM algorithm for stochastic B-spline coefficients \citep{Dempster1977}}\label{alg:em}
+\begin{algorithmic}[1]
+\Require B-splines $B_1, \ldots, B_p$; initial stochastic matrices $\Theta_1, \ldots, \Theta_p$
+(e.g., the least squares estimator clipped at $10^{-3}$ and renormalized)
+\Repeat
+  \For{$t \in \mathcal{T}_u$} \Comment{E-step}
+    \State $w_{tj} \gets B_j(t/n)\,\Theta_j(u, X_t) \big/ \sum_l B_l(t/n)\,\Theta_l(u, X_t)$,
+      $j = 1, \ldots, p$
+  \EndFor
+  \State $\Theta_j(u, v) \gets \sum_{t \in \mathcal{T}_u} \mi_v w_{tj} \big/ \sum_{t \in \mathcal{T}_u} w_{tj}$,
+    $j = 1, \ldots, p$, $v \in \A$ \Comment{M-step}
+\Until{the relative increase of the log-likelihood is $< 10^{-9}$}
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{Penalized Newton--Raphson for the logistic link
+\citep{Agresti2013,EilersMarx1996}}\label{alg:softmax}
+\begin{algorithmic}[1]
+\Require B-splines; penalty $\lambda P$, $P = I_{s-1} \otimes D_q^\top D_q$; start
+$\beta_j(u, v) = \log(\hat p_{uv}/\hat p_{us})$ (homogeneous frequencies)
+\Repeat
+  \State $\pi_t \gets \softmax(\sum_j B_j(t/n)\beta_j(u, \cdot))$, $t \in \mathcal{T}_u$
+  \State gradient $g \gets \sum_t (e_{X_t} - \pi_t)_{1:s-1} \otimes B(t/n) - \lambda P\beta$
+  \State information $H \gets \sum_t (\mathrm{diag}(\pi_t) - \pi_t\pi_t^\top)_{1:s-1} \otimes
+    B(t/n)B(t/n)^\top$
+  \State $\delta \gets (H + \lambda P)^{-1} g$; halve $\delta$ until the penalized log-likelihood
+    increases; $\beta \gets \beta + \delta$
+\Until{the relative increase is $< 10^{-9}$}
+\end{algorithmic}
+\end{algorithm}
+
+%% =====================================================================
+\section{One-sided allers et retours}\label{app:diverge}
+
+Consider one context, a segment of length $h$ on which the occurrences of the context are
+approximately uniformly distributed, and data generated by a cubic polynomial on this segment. In
+the local coordinates (value, $h \times$ slope) at the two ends, the Gram matrix of the Hermite
+functions $(a, b, c, -d)$ is proportional to the cubic Hermite ``mass matrix''
+\[
+M = \int_0^1 (a, b, c, -d)^\top (a, b, c, -d)\, dx = \frac{1}{420}
+\begin{pmatrix} 156 & 22 & 54 & -13 \\ 22 & 4 & 13 & -3 \\ 54 & 13 & 156 & -22 \\ -13 & -3 & -22 & 4
+\end{pmatrix}.
+\]
+If the parameters of the right end are estimated on this segment only, the left ones being fixed
+with an error $\delta$, the error on the right parameters is $F\delta$ plus a centred noise, with
+\[
+F = -M_{RR}^{-1}M_{RL} = \begin{pmatrix} 1/2 & 1/10 \\ 6 & 13/10 \end{pmatrix},
+\]
+whose eigenvalues are $(9 \pm 2\sqrt{19})/10$. The largest one, $\approx 1.77$, depends neither on
+$h$ nor on the number of observations: with one adjacent segment, errors are amplified
+geometrically from knot to knot, and repeating the allers et retours does not help. With two
+adjacent segments, each step is an exact block minimization (Proposition~\ref{prop:gs}).
+
+\end{document}

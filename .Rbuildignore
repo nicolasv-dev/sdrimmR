@@ -1,0 +1,6 @@
+^papers$
+^vignettes/sdrimmR-vignette\.pdf$
+^vignettes/make_pdf\.R$
+^vignettes/sdrimmR-manual\.pdf$
+^.*\.Rproj$
+^\.gitignore$
