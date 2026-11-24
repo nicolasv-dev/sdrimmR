@@ -21,6 +21,8 @@ Description: Estimation, simulation and comparison of drifting Markov models
     drifting Markov models are described in
     Vergne, N. (2008) <doi:10.2202/1544-6115.1326>.
 License: GPL-3
+URL: https://plmlab.math.cnrs.fr/lmrs/statistique/sdrimmR
+BugReports: https://plmlab.math.cnrs.fr/lmrs/statistique/sdrimmR/-/issues
 Depends: R (>= 3.5.0)
 Encoding: UTF-8
 LazyData: true
