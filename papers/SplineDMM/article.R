@@ -1,15 +1,25 @@
 ## Tables and figures of the article "Drifting Markov models with matrix splines"
 ## Run from papers/SplineDMM after simulations.R:  Rscript article.R
 ## Heavy fits are cached in out/*.rds (delete them to recompute).
-## The C++ program DRIMM 2.6 (../../../DRIMM-Splines/DRIMM-2.6/src/DRIMM) is timed if present.
+## Data: data/ecoli.fa (E. coli K-12 genome) and data/dna.alpha (alphabet of DRIMM).
+## The C++ program DRIMM is timed if the environment variable DRIMM_BIN gives its executable:
+##   DRIMM_BIN=/path/to/DRIMM/src/DRIMM Rscript article.R
+## (the article reports DRIMM 2.6; option -ts is used only by versions that have it, <= 2.6).
 
 suppressPackageStartupMessages(library(sdrimmR))
 dir.create("out", showWarnings = FALSE)
 dir.create("fig", showWarnings = FALSE)
 E <- c("a", "c", "g", "t")
-DRIMM <- normalizePath("../../../DRIMM-Splines/DRIMM-2.6/src/DRIMM", mustWork = FALSE)
-ALPHA <- normalizePath("../../../DRIMM-Splines/DRIMM-2.6/src/dna.alpha", mustWork = FALSE)
-has_drimm <- file.exists(DRIMM)
+DRIMM <- Sys.getenv("DRIMM_BIN", "")
+has_drimm <- nzchar(DRIMM) && file.exists(DRIMM)
+ALPHA <- normalizePath("data/dna.alpha", mustWork = TRUE)
+if (has_drimm) {
+  ## version of DRIMM ("DRIMM vX.Y" in its help) and option -ts (two-sided allers et retours,
+  ## an option in DRIMM 2.6, the only method and no longer an option from DRIMM 2.7)
+  h <- suppressWarnings(system2(DRIMM, "-h", stdout = TRUE, stderr = TRUE))
+  DRIMM_LABEL <- paste("DRIMM", sub(".*DRIMM v([0-9.]+).*", "\\1", grep("DRIMM v[0-9]", h, value = TRUE)[1]))
+  TS <- if (any(grepl(" -ts ", h, fixed = TRUE))) " -ts" else ""
+}
 bic_of <- function(f) -2 * f$loglik + log(f$nobs) * f$npar
 aic_of <- function(f) -2 * f$loglik + 2 * f$npar
 best <- function(fits, crit) fits[[which.min(vapply(fits, if (crit == "AIC") aic_of else bic_of, 0))]]
@@ -118,9 +128,9 @@ if (!file.exists(f_time)) {
       writeFasta(z, "x.fa")
       run <- function(opt) ti(system2(DRIMM, c(strsplit(opt, " ")[[1]], "-order", "1", "-s", "x.fa", "-a", ALPHA,
                                                "-out", "r", "-nv"), stdout = FALSE, stderr = FALSE))
-      row <- c(row, "DRIMM 2.6 -SpM" = run("-SpM -deg 3 -N 20"),
-               "DRIMM 2.6 -SpH -ts" = run("-SpH -N 20 -Nar 20 -ts"),
-               "DRIMM 2.6 -Spl -ts" = run("-Spl -N 20 -Nar 200 -ts"))
+      row <- c(row, setNames(c(run("-SpM -deg 3 -N 20"), run(paste0("-SpH -N 20 -Nar 20", TS)),
+                               run(paste0("-Spl -N 20 -Nar 200", TS))),
+                             paste(DRIMM_LABEL, c("-SpM", paste0("-SpH", TS), paste0("-Spl", TS)))))
       setwd(old); unlink(d, TRUE)
     }
     tim[[as.character(n)]] <- row
@@ -129,7 +139,7 @@ if (!file.exists(f_time)) {
 }
 tim <- readRDS(f_time)
 print(tim)
-writeLines(vapply(rownames(tim), function(r) paste(sub("DRIMM 2.6 (-[A-Za-z]+)( -ts)?", "DRIMM 2.6 \\\\code{\\1\\2}", r), "&",
+writeLines(vapply(rownames(tim), function(r) paste(sub("^(DRIMM [0-9.]+) (-[A-Za-z]+)( -ts)?$", "\\1 \\\\code{\\2\\3}", r), "&",
   paste(formatC(tim[r, ], format = "f", digits = 2), collapse = " & "), "\\\\"), ""), "out/table_time.tex")
 
 ## ---------------------------------------------------------------- phage lambda
@@ -185,7 +195,7 @@ print(sapply(L, function(f) c(N = f$N, d = f$degree, lambda = f$lambda, ll = f$l
 ## ---------------------------------------------------------------- Escherichia coli K-12
 f_ec <- "out/ecoli_article.rds"
 if (!file.exists(f_ec)) {
-  l <- readLines("../../../DRIMM-Splines/DRIMM-2.5/src/ecoli.fa")
+  l <- readLines("data/ecoli.fa")
   x <- strsplit(tolower(paste(l[-1], collapse = "")), "")[[1]]; x <- x[x %in% E]
   EC <- list(n = length(x) - 1)
   tm <- list()

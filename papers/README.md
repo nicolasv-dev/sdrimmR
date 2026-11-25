@@ -5,8 +5,9 @@
   `SplineDMM.tex`, `SplineDMM.bib`. `Rscript simulations.R` runs the simulation study (about
   25 minutes on 6 cores, cached in `out/simulation_article.rds`), then `Rscript article.R` produces
   all the tables, figures and numbers of the article (heavy fits cached in `out/*.rds`; the E. coli
-  genome is read from `../../DRIMM-Splines/DRIMM-2.5/src/ecoli.fa`; computing times include DRIMM 2.6 if
-  `../../DRIMM-Splines/DRIMM-2.6/src/DRIMM` exists). Build with `./SplineDMM/build.sh`.
+  genome is in `SplineDMM/data/ecoli.fa`; computing times include the C++ program DRIMM if the
+  environment variable `DRIMM_BIN` gives its executable, e.g.
+  `DRIMM_BIN=/path/to/DRIMM/src/DRIMM Rscript article.R`). Build with `./SplineDMM/build.sh`.
   The previous version of this article (diagnosis of the thesis and DRIMM 2.5 estimators, pitfalls
   and remedies) is kept for internal use only in `../../rapport_interne/`.
 * `joss/` — Journal of Open Source Software paper (JOSS template of the R package rticles, same
