@@ -4,7 +4,7 @@
 ## Data: data/ecoli.fa (E. coli K-12 genome) and data/dna.alpha (alphabet of DRIMM).
 ## The C++ program DRIMM is timed if the environment variable DRIMM_BIN gives its executable:
 ##   DRIMM_BIN=/path/to/DRIMM/src/DRIMM Rscript article.R
-## (the article reports DRIMM 2.6; option -ts is used only by versions that have it, <= 2.6).
+## (the article reports DRIMM 2.7; option -ts is used only by the versions that have it, <= 2.6).
 
 suppressPackageStartupMessages(library(sdrimmR))
 dir.create("out", showWarnings = FALSE)

@@ -286,7 +286,7 @@ List cpp_hermite(IntegerVector ctx, IntegerVector y, NumericVector x,
     // initialization: knots 0 and 1 from the first segment
     th.rows(0, 3) = robust_solve(Gs(u, 0), Rs(u, 0), r);
     if (update == 1) {
-      // DRIMM 2.6 -ts: one one-sided ALLER to initialize all the knots
+      // as in DRIMM 2.7: one one-sided ALLER to initialize all the knots
       for (int i = 0; i < N; i++) {
         arma::mat A = Gs(u, i).submat(I23, I23);
         arma::mat b = Rs(u, i).rows(2, 3) - Gs(u, i).submat(I23, I01) * th.rows(2 * i, 2 * i + 1);
@@ -297,7 +297,7 @@ List cpp_hermite(IntegerVector ctx, IntegerVector y, NumericVector x,
     for (int ar = 0; ar < nar; ar++) {
       if (update == 1) {
         // two-sided: knot m re-estimated with segments m-1 and m (block Gauss-Seidel),
-        // ALLER m = 0..N then RETOUR m = N..0 (as in DRIMM 2.6)
+        // ALLER m = 0..N then RETOUR m = N..0 (as in DRIMM 2.7)
         for (int sw = 0; sw < 2; sw++) {
           for (int mm = 0; mm <= N; mm++) {
             int m = (sw == 0) ? mm : N - mm;
@@ -420,7 +420,7 @@ List cpp_sequential(IntegerVector ctx, IntegerVector y, NumericVector x,
       fw[1] = X.rows(4, 7);
     }
     if (update == 1) {
-      // DRIMM 2.6 -ts: one one-sided ALLER, then two-sided allers et retours: the two
+      // as in DRIMM 2.7: one one-sided ALLER, then two-sided allers et retours: the two
       // segments adjacent to knot m are re-estimated jointly, C1 at knot m, with the value and
       // derivative imposed at knots m-1 and m+1 by the (fixed) neighbouring segments.
       std::vector<arma::mat> S(N);

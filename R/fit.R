@@ -27,7 +27,7 @@
 #'     \eqn{S_i} at each knot), estimated by \code{nar} "allers et retours": after an
 #'     initialization on the first segment, the parameters of each knot are
 #'     re-estimated in turn, the others being fixed. With \code{update = "two-sided"}
-#'     (default, option \code{-ts} of DRIMM 2.6), after one one-sided
+#'     (default, as in DRIMM 2.7), after one one-sided
 #'     \code{aller} that initializes all the knots, the value and the derivative at each knot
 #'     are re-estimated with the data of both adjacent segments (block Gauss-Seidel
 #'     algorithm, knots \eqn{0, \ldots, N} then \eqn{N, \ldots, 0} at each aller-retour),
@@ -80,8 +80,8 @@
 #' @param pen.order Order of the difference penalty.
 #' @param nar Number of "allers et retours" (\code{"hermite"}, \code{"sequential"}).
 #' @param update For \code{"hermite"} and \code{"sequential"}: \code{"two-sided"} (default; each
-#'   knot is re-estimated with its two adjacent segments, block Gauss-Seidel algorithm, option
-#'   \code{-ts} of DRIMM 2.6), or \code{"one-sided"} (original version of the thesis, one adjacent
+#'   knot is re-estimated with its two adjacent segments, block Gauss-Seidel algorithm, as in
+#'   DRIMM 2.7), or \code{"one-sided"} (original version of the thesis, one adjacent
 #'   segment; this version does not converge and is kept for comparison only).
 #' @param init.estim Law of the first \eqn{k} letters: \code{"stationary"} (default,
 #'   stationary law of \eqn{\Pi_{k/n}}), \code{"mle"}, \code{"freq"}, \code{"prod"},

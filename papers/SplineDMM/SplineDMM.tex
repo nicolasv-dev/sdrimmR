@@ -396,8 +396,8 @@ of $N$.
 %% =====================================================================
 \section{Simulation study}\label{sec:simu}
 
-The models and estimators of this paper are implemented in the C++ program DRIMM~2.6
-\citep{DRIMM26} (models SpM, SpH and Spl, least squares) and in the \textsf{R} package
+The models and estimators of this paper are implemented in the C++ program DRIMM~2.7
+\citep{DRIMM27} (models SpM, SpH and Spl, least squares) and in the \textsf{R} package
 \pkg{sdrimmR} \citep{sdrimmR}, whose core is written in C++ (all the estimators). The software will
 be described elsewhere; all the results below were obtained with \pkg{sdrimmR}.
 
@@ -478,7 +478,7 @@ length $40\,000$ (12 values of $N$ or 11 values of $\lambda$) took 0.35 s for th
 \begin{table}[t]
 \centering\small
 \caption{Computing times (seconds) of one fit of a first order model with $N = 20$ segments on a
-simulated sequence of length $n$ (\pkg{sdrimmR}; DRIMM~2.6, which also reads the sequence file and
+simulated sequence of length $n$ (\pkg{sdrimmR}; DRIMM~2.7, which also reads the sequence file and
 writes the results).}
 \label{tab:time}
 \begin{tabular}{lrrr}

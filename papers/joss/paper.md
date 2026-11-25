@@ -44,7 +44,7 @@ The estimation can be based on one or several sequences. The function returns an
 * compute log-likelihoods, AIC and BIC with the correct (effective) number of parameters (`loglik()`, `aic()`, `bic()`, `logLik()`), and select the number of segments and the penalty (`selectsdmm()`);
 * plot the transition probabilities with local empirical frequencies (`plot()`, `localFrequencies()`) and compare models (`pidistance()`).
 
-Models can also be specified by their B-spline coefficients (`sdmm()`) or by any function $x \mapsto \Pi_x$ (`fdmm()`), e.g., to simulate from a known drift. Models estimated by the C++ program DRIMM 2.6, which implements the least squares estimators of SpM, SpH and Spl, can be read with `readDrimm()`.
+Models can also be specified by their B-spline coefficients (`sdmm()`) or by any function $x \mapsto \Pi_x$ (`fdmm()`), e.g., to simulate from a known drift. Models estimated by the C++ program DRIMM 2.7, which implements the least squares estimators of SpM, SpH and Spl, can be read with `readDrimm()`.
 
 # Statement of need
 

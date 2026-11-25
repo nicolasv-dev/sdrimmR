@@ -104,9 +104,9 @@ Nicolas Vergne.
 \newblock PhD thesis, Universit{\'e} d'{\'E}vry Val d'Essonne,
   2008{\natexlab{b}}.
 
-\bibitem[Vergne(2026{\natexlab{a}})]{DRIMM26}
+\bibitem[Vergne(2026{\natexlab{a}})]{DRIMM27}
 Nicolas Vergne.
-\newblock \emph{{DRIMM}: Drifting {M}arkov Models, version 2.6},
+\newblock \emph{{DRIMM}: Drifting {M}arkov Models, version 2.7},
   2026{\natexlab{a}}.
 \newblock C++ software.
 
