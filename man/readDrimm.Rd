@@ -11,8 +11,8 @@ readDrimm(file, states, version = c("2.6", "2.5"))
 
 \item{states}{The state space, in the order of the DRIMM alphabet file.}
 
-\item{version}{Version of DRIMM that wrote the file: \code{"2.6"} (default) or
-\code{"2.5"}. The two versions write the same files but compute the transition
+\item{version}{Version of DRIMM that wrote the file: \code{"2.6"} (default, for DRIMM 2.6
+and later, in particular 2.7 and 2.8, and WebDRIMM 2.0) or \code{"2.5"}. The two versions write the same files but compute the transition
 matrices differently: in 2.5, the segment of position \eqn{t} is
 \eqn{\lfloor t / \lfloor n/N \rfloor \rfloor} and the \code{-Spl} matrices use absolute
 values on the interior segments; in 2.6, the segments are given by the knots and
@@ -26,7 +26,9 @@ An object of class \code{c("drimm", "fdmm")} with the additional components
 \description{
 Reads a configuration file \code{<basename>.config_<num>.out} written
   by the program \code{DRIMM} with the options \code{-SpM},
-  \code{-SpH} or \code{-Spl} (version 2.5 or the corrected version 2.6), and returns a model of class \code{fdmm} whose
+  \code{-SpH} or \code{-Spl} (DRIMM 2.8, \url{https://github.com/nicolasv-dev/drimmC}, or
+  its web interface WebDRIMM, \url{https://github.com/nicolasv-dev/webdrimm}; also the
+  internal versions 2.5 to 2.7), and returns a model of class \code{fdmm} whose
   transition matrices are computed exactly as in DRIMM (same segments, same
   normalization of the positions, negative values set to 0 for \code{-SpM} and
   \code{-SpH}, absolute values for the inner segments of \code{-Spl}, rows

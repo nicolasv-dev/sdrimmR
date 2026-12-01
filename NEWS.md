@@ -6,7 +6,7 @@
 * `plot()` draws one panel per state: marginal probabilities `P(X_t = v)` with sliding window
   frequencies (`type = "states"`, default, as in gdrimmR) or transition probabilities with local
   transition frequencies (`type = "transitions"`); other models can be overlaid (`compare`).
-* `slidingFrequencies()`; `readDrimm(version = )` reads files of DRIMM 2.5 or 2.6.
+* `slidingFrequencies()`; `readDrimm(version = )` reads files of DRIMM 2.5 to 2.8 and WebDRIMM 2.0.
 * Fixed `localFrequencies()` (wrong frequencies for some contexts).
 
 * First version: drifting Markov models with polynomial splines.

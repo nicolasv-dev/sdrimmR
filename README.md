@@ -69,8 +69,9 @@ Other functions:
 * laws along the sequence: `getStationaryLaw()`, `stateProbabilities()`;
 * local and sliding window frequencies: `localFrequencies()`, `slidingFrequencies()`;
 * B-spline basis: `splineBasis()`;
-* interface with the C++ software DRIMM: `readDrimm()` (configuration and model files of
-  DRIMM 2.5 / 2.6), `writeFasta()`.
+* interface with the C++ software [DRIMM](https://github.com/nicolasv-dev/drimmC) and its web
+  interface [WebDRIMM](https://github.com/nicolasv-dev/webdrimm): `readDrimm()` (model files of
+  DRIMM 2.8 and WebDRIMM 2.0, and of the internal versions 2.5 to 2.7), `writeFasta()`.
 
 The package follows the conventions of `drimmR` and `gdrimmR` (`fitsdmm` ~ `fitdmm`,
 `getTransitionMatrix`, `getStationaryLaw`, `loglik`, `aic`, `bic`, `simulate`, ...).

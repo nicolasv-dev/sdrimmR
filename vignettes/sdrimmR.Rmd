@@ -162,8 +162,10 @@ plot(sp, sequences = lambda, window = 2000,
 
 # Interface with DRIMM
 
-The least squares estimators of SpM, SpH and Spl are also implemented in the C++ program DRIMM 2.7
-(options `-SpM`, `-SpH`, `-Spl`). Its configuration files can be read with `readDrimm()`;
+The least squares estimators of SpM, SpH and Spl are also implemented in the C++ program DRIMM 2.8
+(<https://github.com/nicolasv-dev/drimmC>, options `-SpM`, `-SpH`, `-Spl`), which can also be used
+without installation through its web interface WebDRIMM 2.0
+(<https://github.com/nicolasv-dev/webdrimm>). Their model files can be read with `readDrimm()`;
 sequences can be written in FASTA format with `writeFasta()`:
 
 ```{r drimm, eval = FALSE}

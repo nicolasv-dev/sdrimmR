@@ -17,10 +17,11 @@ polynomial of degree \eqn{d}; here it is a spline of degree \eqn{d} with
 \deqn{\Pi_{t/n} = \sum_{j=1}^{p} B_j(t/n)\, \Theta_j}
 where \eqn{B_1, \ldots, B_p} is a basis of the spline space.
 
-The main function is \code{\link{fitsdmm}}. It provides the three estimators of
-the thesis of N. Vergne (2008, chapter "Splines") implemented in the C++ software
-DRIMM 2.5 (methods \code{"global"}, \code{"hermite"} and \code{"sequential"},
-ported to C++/RcppArmadillo with corrections) and three new estimators
+The main function is \code{\link{fitsdmm}}. It provides the least squares estimators of
+the models SpM, SpH and Spl of the thesis of N. Vergne (2008, chapter "Splines"), also
+implemented in the C++ software DRIMM 2.8 (\url{https://github.com/nicolasv-dev/drimmC})
+and its web interface WebDRIMM (\url{https://github.com/nicolasv-dev/webdrimm})
+(methods \code{"global"}, \code{"hermite"} and \code{"sequential"}) and three other estimators
 (\code{"bspline"}: penalized least squares in a B-spline basis, \code{"em"}:
 maximum likelihood under stochasticity constraints, \code{"softmax"}: penalized
 maximum likelihood with a multinomial logistic link).
@@ -33,6 +34,14 @@ maximum likelihood with a multinomial logistic link).
 \insertRef{BaVe2018}{sdrimmR}
 
 \insertRef{EilersMarx1996}{sdrimmR}
+}
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://plmlab.math.cnrs.fr/lmrs/statistique/sdrimmR}
+  \item Report bugs at \url{https://plmlab.math.cnrs.fr/lmrs/statistique/sdrimmR/-/issues}
+}
+
 }
 \author{
 \strong{Maintainer}: Nicolas Vergne \email{nicolas.vergne@univ-rouen.fr} (\href{https://orcid.org/0000-0001-5757-074X}{ORCID})

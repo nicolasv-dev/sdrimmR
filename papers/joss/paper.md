@@ -44,7 +44,7 @@ The estimation can be based on one or several sequences. The function returns an
 * compute log-likelihoods, AIC and BIC with the correct (effective) number of parameters (`loglik()`, `aic()`, `bic()`, `logLik()`), and select the number of segments and the penalty (`selectsdmm()`);
 * plot the transition probabilities with local empirical frequencies (`plot()`, `localFrequencies()`) and compare models (`pidistance()`).
 
-Models can also be specified by their B-spline coefficients (`sdmm()`) or by any function $x \mapsto \Pi_x$ (`fdmm()`), e.g., to simulate from a known drift. Models estimated by the C++ program DRIMM 2.7, which implements the least squares estimators of SpM, SpH and Spl, can be read with `readDrimm()`.
+Models can also be specified by their B-spline coefficients (`sdmm()`) or by any function $x \mapsto \Pi_x$ (`fdmm()`), e.g., to simulate from a known drift. Models estimated by the C++ program DRIMM 2.8 [@DRIMM], which implements the least squares estimators of SpM, SpH and Spl, or with its web interface WebDRIMM 2.0 [@WebDRIMM], can be read with `readDrimm()`.
 
 # Statement of need
 
@@ -52,7 +52,7 @@ Homogeneous Markov chains are inadequate for heterogeneous sequences such as gen
 
 # State of the field
 
-Homogeneous Markov chains are handled by `markovchain` [@Spedicato:2017], hidden Markov models by `depmixS4` [@Visser:2010], semi-Markov models by `smmR` [@Barbu:2023]. Polynomial and generalized linear DMMs are implemented in `drimmR` [@drimmR] and `gdrimmR` [@Dumitru:2026]. Generic spline regression is available in `splines` and `mgcv` [@Wood:2017], but not for the transition matrices of a Markov chain, with stochasticity constraints, decoupling over the contexts and DMM-specific tools. `sdrimmR` is the first package for spline DMMs.
+Homogeneous Markov chains are handled by `markovchain` [@Spedicato:2017], hidden Markov models by `depmixS4` [@Visser:2010], semi-Markov models by `smmR` [@Barbu:2023]. Polynomial and generalized linear DMMs are implemented in `drimmR` [@drimmR] and `gdrimmR` [@Dumitru:2026]. Generic spline regression is available in `splines` and `mgcv` [@Wood:2017], but not for the transition matrices of a Markov chain, with stochasticity constraints, decoupling over the contexts and DMM-specific tools. The C++ program DRIMM [@DRIMM] and its web interface WebDRIMM [@WebDRIMM] estimate spline DMMs by least squares; `sdrimmR` is the first R package for spline DMMs, with maximum likelihood and penalized estimators and model selection.
 
 # Quickstart
 

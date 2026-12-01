@@ -1,9 +1,0 @@
-Spline drifting Markov model (sdmm)
-  states: a c g t 
-  order k = 1, length n = 48501
-  spline: degree 3, C^2, N = 20 segments
-  knots: uniform, i/N
-  method: maximum likelihood, softmax link, B-spline basis 
-  penalty: lambda = 1000, differences of order 2
-  number of parameters: 60.24 
-  log-likelihood: -66190.5 

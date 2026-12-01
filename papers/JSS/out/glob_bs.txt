@@ -1,2 +1,0 @@
-     distance  rcond.global rcond.bspline 
- 1.517425e-20  2.470041e-08  2.120769e-02 
