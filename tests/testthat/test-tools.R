@@ -144,7 +144,9 @@ test_that("log-likelihood with the initial law, equal to drimmR for polynomial D
   P <- sdrimmR:::.trans_rows(m, dat$t / m$length, dat$ctx)
   cond <- sum(log(P[cbind(seq_len(nrow(dat)), dat$y)]))
   expect_equal(m$loglik, cond + log(unname(m$init.estim[x[1]])))
-  skip_if_not_installed("drimmR")
+  ## exact equality with the development version of drimmR (>= 1.2.0.9000), whose estimator
+  ## and log-likelihood use the same conventions (positions t/n, initial law, BIC with n + 1)
+  skip_if_not_installed("drimmR", minimum_version = "1.2.0.9000")
   dm <- suppressWarnings(drimmR::fitdmm(x, 1, 3, E, init.estim = "stationary"))
   expect_equal(m$loglik, suppressWarnings(unlist(drimmR::loglik(dm, x))), tolerance = 1e-8)
   expect_equal(BIC(m, x), suppressWarnings(unlist(drimmR::bic(dm, x))), tolerance = 1e-8)
