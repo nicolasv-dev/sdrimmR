@@ -105,6 +105,10 @@ print.sdmm <- function(x, ...) {
 #' @return A list with the log-likelihood, the number of parameters, AIC, BIC and
 #'   numerical diagnostics.
 #' @export
+#' @examples
+#' data(lambda)
+#' m <- fitsdmm(lambda[1:10001], 1, c("a", "c", "g", "t"), N = 4)
+#' summary(m)
 summary.sdmm <- function(object, ...) {
   x <- object
   res <- list(model = x, loglik = x$loglik, npar = x$npar,
@@ -129,10 +133,6 @@ print.summary.sdmm <- function(x, ...) {
 #' @export
 coef.sdmm <- function(object, ...) object$coef
 
-#' @export
-logLik.sdmm <- function(object, ...) {
-  structure(object$loglik, df = object$npar, nobs = object$nobs, class = "logLik")
-}
 
 
 #' Transition matrix of a drifting Markov model at a given position
@@ -143,6 +143,8 @@ logLik.sdmm <- function(object, ...) {
 #'   spline, which may contain negative entries; if \code{FALSE} (default), negative
 #'   entries are set to 0 and the rows renormalized.
 #' @return The \eqn{|E|^k \times |E|} matrix \eqn{\Pi_{t/n}}.
+#' @note \pkg{drimmR} and \pkg{gdrimmR} have functions with the same name: if one of them is
+#'   attached after \pkg{sdrimmR}, call \code{sdrimmR::getTransitionMatrix()}.
 #' @export
 #' @examples
 #' data(lambda)
@@ -175,6 +177,8 @@ getTransitionMatrix.fdmm <- getTransitionMatrix.sdmm
 #' @param x An object of class \code{sdmm} or \code{fdmm}.
 #' @param pos A position \eqn{t}.
 #' @return A probability vector of length \eqn{|E|^k} (or \eqn{|E|} if \eqn{k = 0}).
+#' @note \pkg{drimmR} and \pkg{gdrimmR} have functions with the same name: if one of them is
+#'   attached after \pkg{sdrimmR}, call \code{sdrimmR::getStationaryLaw()}.
 #' @export
 #' @examples
 #' data(lambda)
@@ -218,67 +222,98 @@ getStationaryLaw.fdmm <- getStationaryLaw.sdmm
 
 #' Log-likelihood and information criteria
 #'
-#' @description \code{loglik} computes the log-likelihood of sequences under the model
-#'   (conditional on the first \eqn{k} letters). \eqn{AIC = -2\ell + 2p},
-#'   \eqn{BIC = -2\ell + p \log(N_{obs})}, where \eqn{p} is the number of free
-#'   parameters (\eqn{|E|^k(|E|-1)\dim}, \eqn{\dim = N + d} for splines of degree
-#'   \eqn{d} with \eqn{C^{d-1}} continuity; effective number of parameters for the
-#'   penalized estimators) and \eqn{N_{obs}} the number of transitions.
-#' @param x An object of class \code{sdmm} (or \code{fdmm} for \code{loglik}).
-#' @param sequences A character vector or a list of character vectors.
-#' @return A numeric vector (one value per sequence).
+#' @description Methods of the generic functions \code{logLik}, \code{AIC}, \code{BIC} and
+#'   \code{nobs} of the package \pkg{stats}. Without \code{sequences}, \code{logLik(object)}
+#'   is the log-likelihood of the fitted model on its training sequences; with \code{sequences},
+#'   the log-likelihood of any sequences under the model (e.g., new or simulated sequences):
+#'   \deqn{\ell = \log \mu(X_0 \cdots X_{k-1}) + \sum_{t=k}^{n} \log \Pi_{t/n}(X_{t-k} \cdots X_{t-1}, X_t),}
+#'   summed over the sequences, where \eqn{\mu} is the initial law of the model
+#'   (\code{init.estim}), as in \pkg{drimmR} and DRIMM. The parameters of the initial law are
+#'   not counted (with \code{init.estim = "stationary"}, the default, there are none).
+#'   \eqn{AIC = -2\ell + 2p} and \eqn{BIC = -2\ell + p \log(N)}, where \eqn{p} is the number of
+#'   free parameters (effective number for the penalized estimators) and \eqn{N} the number of
+#'   states of the sequences (\code{nobs}).
+#'
+#' @param object An object of class \code{sdmm} (or \code{fdmm} for \code{logLik}).
+#' @param sequences Optional: a character vector or a list of character vectors. If missing,
+#'   the training sequences of a fitted model.
+#' @param ... For \code{AIC} and \code{BIC}: \code{sequences} (by name or as the second
+#'   argument), or other fitted models, which gives the usual table of \code{stats::AIC}.
+#' @param k Penalty per parameter of \code{AIC} (default 2).
+#' @return \code{logLik}: an object of class \code{"logLik"} with attributes \code{df},
+#'   \code{nobs} and, when \code{sequences} is given, \code{by.sequence} (one value per
+#'   sequence). \code{AIC}, \code{BIC}: a number. \code{nobs}: the number of states of the
+#'   training sequences.
+#' @name logLik.sdmm
 #' @export
 #' @examples
 #' data(lambda)
-#' m <- fitsdmm(lambda[1:5001], 1, c("a", "c", "g", "t"), N = 2)
-#' loglik(m, lambda[1:5001])
-#' bic(m, lambda[1:5001])
-loglik <- function(x, sequences) {
-  UseMethod("loglik", x)
+#' E <- c("a", "c", "g", "t")
+#' m <- fitsdmm(lambda[1:5001], 1, E, N = 2)
+#' logLik(m)                      # training sequence
+#' AIC(m); BIC(m)
+#' x <- simulate(m, seed = 1)
+#' logLik(m, x)                   # another sequence
+#' BIC(m, sequences = x)
+#' ll <- logLik(m, list(lambda[1:5001], x))
+#' attr(ll, "by.sequence")        # one value per sequence
+#' AIC(m, fitsdmm(lambda[1:5001], 1, E, N = 4))   # comparison of fitted models
+logLik.sdmm <- function(object, sequences = NULL, ...) {
+  if (is.null(sequences)) {
+    if (is.null(object$loglik)) stop("'sequences' must be given for a model that was not fitted")
+    return(structure(object$loglik, df = object$npar, nobs = object$nobs, class = "logLik"))
+  }
+  sequences <- .check_sequences(sequences, object$states)
+  ll <- .loglik_sequences(object, sequences)
+  structure(sum(ll), df = if (is.null(object$npar)) NA_real_ else object$npar,
+            nobs = sum(lengths(sequences)), by.sequence = ll, class = "logLik")
 }
 
-#' @rdname loglik
+#' @rdname logLik.sdmm
 #' @export
-loglik.sdmm <- function(x, sequences) {
-  sequences <- .check_sequences(sequences, x$states)
+logLik.fdmm <- logLik.sdmm
+
+#' @rdname logLik.sdmm
+#' @export
+AIC.sdmm <- function(object, ..., k = 2) {
+  if (.other_models(list(...))) return(NextMethod())
+  ll <- logLik(object, ...)
+  -2 * as.numeric(ll) + k * attr(ll, "df")
+}
+
+#' @rdname logLik.sdmm
+#' @export
+BIC.sdmm <- function(object, ...) {
+  if (.other_models(list(...))) return(NextMethod())
+  ll <- logLik(object, ...)
+  -2 * as.numeric(ll) + log(attr(ll, "nobs")) * attr(ll, "df")
+}
+
+#' @rdname logLik.sdmm
+#' @export
+nobs.sdmm <- function(object, ...) object$nobs
+
+## Are the extra arguments of AIC/BIC other models (usual table of stats::AIC) rather than
+## sequences? Sequences are character vectors or lists of character vectors.
+.other_models <- function(dots) {
+  is_seq <- function(d) is.character(d) || (is.list(d) && length(d) > 0 && all(vapply(d, is.character, logical(1))))
+  length(dots) > 0 && is.null(dots$sequences) && !any(vapply(dots, is_seq, logical(1)))
+}
+
+## Log-likelihood of each sequence (initial k-word included)
+.loglik_sequences <- function(x, sequences) {
   vapply(sequences, function(sq) {
     dat <- .prepare_data(list(sq), x$states, x$order)
     if (is.null(dat)) return(0)
-    if (max(dat$t) > x$length) stop("Sequence longer than the model (n + 1)")
-    P <- .trans_rows(x, dat$t / x$length, dat$ctx)
+    if (identical(x$positions, "relative")) {
+      P <- .trans_rows(x, dat$t / max(length(sq) - 1L, 1L), dat$ctx)
+    } else {
+      if (max(dat$t) > x$length) stop("Sequence longer than the model (n + 1)")
+      P <- .trans_rows(x, dat$t / x$length, dat$ctx)
+    }
     pt <- P[cbind(seq_len(nrow(dat)), dat$y)]
-    if (any(pt <= 0)) -Inf else sum(log(pt))
+    if (any(pt <= 0)) -Inf else sum(log(pt)) + .init_loglik(x, list(sq))
   }, numeric(1))
-}
-
-#' @rdname loglik
-#' @export
-loglik.fdmm <- loglik.sdmm
-
-#' @rdname loglik
-#' @export
-aic <- function(x, sequences) {
-  UseMethod("aic", x)
-}
-
-#' @rdname loglik
-#' @export
-aic.sdmm <- function(x, sequences) {
-  -2 * loglik(x, sequences) + 2 * x$npar
-}
-
-#' @rdname loglik
-#' @export
-bic <- function(x, sequences) {
-  UseMethod("bic", x)
-}
-
-#' @rdname loglik
-#' @export
-bic.sdmm <- function(x, sequences) {
-  sequences <- .check_sequences(sequences, x$states)
-  nob <- vapply(sequences, function(s) max(length(s) - x$order, 0), numeric(1))
-  -2 * loglik(x, sequences) + log(nob) * x$npar
 }
 
 
@@ -287,7 +322,11 @@ bic.sdmm <- function(x, sequences) {
 #' @param object An object of class \code{sdmm} or \code{fdmm}.
 #' @param nsim Number of sequences.
 #' @param seed Optional random seed.
-#' @param model_size Length of the simulated sequences (default \eqn{n+1}).
+#' @param sequence_size Number of simulated states, i.e., length of the simulated sequences
+#'   \eqn{X_0, \ldots, X_m} (\eqn{m + 1} letters; default \eqn{n + 1}, the length of the
+#'   model), as in \code{drimmR}. For a model
+#'   fitted with \code{positions = "relative"}, any length can be simulated: the whole drift
+#'   \eqn{x \in [0, 1]} is then spread over the simulated sequence.
 #' @param ... Not used.
 #' @return A character vector (\code{nsim = 1}) or a list of character vectors.
 #' @importFrom stats simulate
@@ -297,16 +336,20 @@ bic.sdmm <- function(x, sequences) {
 #' m <- fitsdmm(lambda[1:5001], 1, c("a", "c", "g", "t"), N = 2, method = "em")
 #' x <- simulate(m, seed = 1)
 #' table(x)
-simulate.sdmm <- function(object, nsim = 1, seed = NULL, model_size = NULL, ...) {
+simulate.sdmm <- function(object, nsim = 1, seed = NULL, sequence_size = NULL, ...) {
   x <- object
   if (!is.null(seed)) set.seed(seed)
-  if (is.null(model_size)) model_size <- x$length + 1L
-  if (model_size > x$length + 1L) stop("Simulated sequence is longer than the model size n + 1")
+  if (is.null(sequence_size)) sequence_size <- x$length + 1L
+  relative <- identical(x$positions, "relative")
+  if (!relative && sequence_size > x$length + 1L)
+    stop("Simulated sequence is longer than the model (n + 1 states)")
   s <- length(x$states)
   k <- x$order
   nctx <- s^k
-  A <- .trans_array(x, seq_len(model_size) - 1L)
+  tt <- seq_len(sequence_size) - 1L
+  if (relative) tt <- as.numeric(tt) * x$length / max(sequence_size - 1L, 1)
   mu <- x$init.estim
+  block <- 100000L      # transition matrices computed by blocks of positions (memory)
   one <- function() {
     start <- integer(0)
     if (k > 0) {
@@ -314,8 +357,22 @@ simulate.sdmm <- function(object, nsim = 1, seed = NULL, model_size = NULL, ...)
       start <- integer(k)
       for (m in k:1) { start[m] <- w %% s; w <- w %/% s }
     }
-    z <- cpp_simulate(A, as.integer(model_size), as.integer(nctx), as.integer(s),
-                      as.integer(k), as.integer(start))
+    z <- integer(sequence_size)
+    a <- 1L
+    while (a <= sequence_size) {
+      b <- min(sequence_size, a + block - 1L)
+      if (a == 1L) {
+        A <- .trans_array(x, tt[a:b])
+        z[a:b] <- cpp_simulate(A, as.integer(b), as.integer(nctx), as.integer(s),
+                               as.integer(k), as.integer(start))
+      } else {
+        A <- .trans_array(x, tt[(a - k):b])
+        zz <- cpp_simulate(A, as.integer(b - a + 1L + k), as.integer(nctx), as.integer(s),
+                           as.integer(k), as.integer(z[seq_len(k) + a - k - 1L]))
+        z[a:b] <- zz[k + seq_len(b - a + 1L)]
+      }
+      a <- b + 1L
+    }
     x$states[z + 1L]
   }
   res <- replicate(nsim, one(), simplify = FALSE)
@@ -352,17 +409,8 @@ stateProbabilities <- function(x, init = NULL) {
   }
   nctx <- s^k
   mu <- if (is.null(init)) x$init.estim else init
-  W <- matrix(vapply(seq_len(k), function(m) as.integer(((seq_len(nctx) - 1L) %/% s^(k - m)) %% s + 1L),
-                     integer(nctx)), nctx, k)
-  for (t in 0:min(k - 1L, n)) marg[t + 1L, ] <- tapply(mu, factor(W[, t + 1L], levels = seq_len(s)), sum)
-  shift <- as.vector(.shift_index(s, k))
-  v <- mu
-  for (t in k:n) {
-    J <- v * matrix(A[t + 1L, , ], nctx, s)
-    marg[t + 1L, ] <- colSums(J)
-    v <- as.vector(tapply(as.vector(J), factor(shift, levels = seq_len(nctx)), sum))
-    v[is.na(v)] <- 0
-  }
+  if (length(mu) != nctx) stop("'init' must have length |E|^k")
+  marg[] <- cpp_marginals(A, as.numeric(mu), n + 1L, nctx, s, k)
   marg
 }
 
@@ -425,6 +473,15 @@ localFrequencies <- function(sequences, states, order, window = 2000, positions 
 #' @param contexts Contexts used (default: all).
 #' @return A list: \code{mean} (overall distance) and \code{by.position}.
 #' @export
+#' @examples
+#' data(lambda)
+#' E <- c("a", "c", "g", "t")
+#' truth <- fitsdmm(lambda[1:20001], 1, E, N = 4, method = "em")
+#' x <- simulate(truth, seed = 1)
+#' fit1 <- fitsdmm(x, 1, E, N = 1)   # polynomial DMM
+#' fit4 <- fitsdmm(x, 1, E, N = 4)   # cubic spline DMM, 4 segments
+#' pidistance(fit1, truth)$mean
+#' pidistance(fit4, truth)$mean
 pidistance <- function(x, y, type = c("L2", "L1"), positions = NULL, contexts = NULL) {
   type <- match.arg(type)
   .check_model(x); .check_model(y)

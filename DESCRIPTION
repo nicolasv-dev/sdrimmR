@@ -1,7 +1,7 @@
 Type: Package
 Package: sdrimmR
 Title: Drifting Markov Models with Polynomial Splines
-Version: 0.1.0
+Version: 0.2.0
 Authors@R: person(given = "Nicolas",
                   family = "Vergne",
                   role = c("aut", "cre"),
@@ -9,20 +9,23 @@ Authors@R: person(given = "Nicolas",
                   comment = c(ORCID = "0000-0001-5757-074X"))
 Description: Estimation, simulation and comparison of drifting Markov models
     (non-homogeneous Markov chains of order k) whose transition matrix varies
-    along the sequence as a polynomial spline of degree d with N pieces.
-    The three estimators of the C++ software DRIMM (global least squares with
-    Lagrange multipliers, Hermite splines and sequential splines estimated by
-    "allers et retours") are ported to C++ with corrections, and three new
-    estimators are provided: penalized least squares in a B-spline basis
+    along the sequence as a polynomial spline of degree d with N pieces, i.e.,
+    a combination of stochastic matrices with local B-spline weights.
+    Six estimators are implemented in C++: least squares in closed form
+    (B-spline or power basis), least squares for cubic splines with a
+    continuous first derivative by block updates along the segments
+    ("allers et retours", Hermite or power basis), penalized least squares
     (P-splines), maximum likelihood with stochastic B-spline coefficients
     (EM algorithm) and penalized maximum likelihood with a multinomial
-    logistic link. Model selection, simulation, log-likelihood, information
-    criteria, stationary and marginal laws are also available. Polynomial
+    logistic link. Model selection, simulation, parametric bootstrap
+    confidence bands, log-likelihood, information criteria, stationary and
+    marginal laws, relative positions for sequences of different lengths, and
+    an interface with the C++ software DRIMM are also available. Polynomial
     drifting Markov models are described in
     Vergne, N. (2008) <doi:10.2202/1544-6115.1326>.
 License: GPL-3
-URL: https://plmlab.math.cnrs.fr/lmrs/statistique/sdrimmR
-BugReports: https://plmlab.math.cnrs.fr/lmrs/statistique/sdrimmR/-/issues
+URL: https://github.com/nicolasv-dev/sdrimmR
+BugReports: https://github.com/nicolasv-dev/sdrimmR/issues
 Depends: R (>= 3.5.0)
 Encoding: UTF-8
 LazyData: true

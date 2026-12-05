@@ -26,6 +26,14 @@ and its web interface WebDRIMM (\url{https://github.com/nicolasv-dev/webdrimm})
 maximum likelihood under stochasticity constraints, \code{"softmax"}: penalized
 maximum likelihood with a multinomial logistic link).
 }
+\examples{
+data(lambda)
+E <- c("a", "c", "g", "t")
+sel <- selectsdmm(lambda[1:20001], 1, E, N = 1:4, criterion = "AIC")
+sel$table
+plot(sel$best, sequences = lambda[1:20001], window = 1000)
+
+}
 \references{
 \insertRef{Ver08}{sdrimmR}
 
@@ -38,8 +46,8 @@ maximum likelihood with a multinomial logistic link).
 \seealso{
 Useful links:
 \itemize{
-  \item \url{https://plmlab.math.cnrs.fr/lmrs/statistique/sdrimmR}
-  \item Report bugs at \url{https://plmlab.math.cnrs.fr/lmrs/statistique/sdrimmR/-/issues}
+  \item \url{https://github.com/nicolasv-dev/sdrimmR}
+  \item Report bugs at \url{https://github.com/nicolasv-dev/sdrimmR/issues}
 }
 
 }

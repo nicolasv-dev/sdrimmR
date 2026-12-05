@@ -17,3 +17,10 @@ writeFasta(sequences, file)
 \description{
 Write sequences in the FASTA format read by DRIMM
 }
+\examples{
+data(lambda)
+f <- tempfile(fileext = ".fa")
+writeFasta(list(lambda[1:120], lambda[121:200]), f)
+readLines(f)
+unlink(f)
+}

@@ -12,7 +12,7 @@
 #'   normalization of the positions, negative values set to 0 for \code{-SpM} and
 #'   \code{-SpH}, absolute values for the inner segments of \code{-Spl}, rows
 #'   renormalized). The model can then be compared with the estimators of
-#'   \code{\link{fitsdmm}} (\code{\link{pidistance}}, \code{\link{loglik}},
+#'   \code{\link{fitsdmm}} (\code{\link{pidistance}}, \code{\link[=logLik.sdmm]{logLik}},
 #'   \code{\link{plot.fdmm}}).
 #'
 #' @param file Configuration file.
@@ -28,6 +28,16 @@
 #'   integer positions) and \code{TM} (raw coefficients).
 #' @author Nicolas Vergne
 #' @export
+#' @examples
+#' ## model file written by DRIMM 2.8 for the first 10001 bases of the phage lambda:
+#' ## DRIMM -SpM -deg 3 -N 4 -order 1 -s lambda10k.fa -a dna.alpha -out lambda10k
+#' f <- system.file("extdata", "lambda10k.config_0.out", package = "sdrimmR")
+#' d <- readDrimm(f, states = c("a", "c", "g", "t"))
+#' d
+#' ## same estimator in R
+#' data(lambda)
+#' m <- fitsdmm(lambda[1:10001], 1, c("a", "c", "g", "t"), N = 4, method = "global")
+#' pidistance(d, m)$mean
 readDrimm <- function(file, states, version = c("2.6", "2.5")) {
   version <- match.arg(version)
   z <- scan(file, quiet = TRUE)
@@ -85,7 +95,8 @@ readDrimm <- function(file, states, version = c("2.6", "2.5")) {
 
 #' @export
 print.drimm <- function(x, ...) {
-  cat("Spline DMM estimated by the C++ software DRIMM", x$version, "(option",
+  cat("Spline DMM estimated by the C++ software DRIMM",
+      if (x$version == "2.6") ">= 2.6" else x$version, "(option",
       c("-SpM", "-SpH", "-Spl")[x$drimm.method], ")\n")
   cat("  states:", paste(x$states, collapse = " "), "  order:", x$order,
       "  length n:", x$length, "  N =", x$N, "segments\n")
@@ -98,6 +109,12 @@ print.drimm <- function(x, ...) {
 #' @param file Output file.
 #' @return \code{file}, invisibly.
 #' @export
+#' @examples
+#' data(lambda)
+#' f <- tempfile(fileext = ".fa")
+#' writeFasta(list(lambda[1:120], lambda[121:200]), f)
+#' readLines(f)
+#' unlink(f)
 writeFasta <- function(sequences, file) {
   if (is.character(sequences)) sequences <- list(sequences)
   con <- file(file, "w")

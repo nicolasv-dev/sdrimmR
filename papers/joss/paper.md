@@ -15,7 +15,7 @@ authors:
 affiliations:
  - name: Laboratory of Mathematics Raphaël Salem (LMRS), UMR CNRS 6085, University of Rouen Normandy, France
    index: 1
-date: 20 November 2026
+date: 4 December 2026
 year: 2026
 citation_author: Vergne
 journal: JOSS
@@ -25,136 +25,100 @@ output: rticles::joss_article
 
 # Summary
 
-Drifting Markov models (DMMs) [@Vergne:2008; @Barbu:2019] are non-homogeneous Markov chains of order $k$ whose transition matrix $\Pi_{t/n}$ evolves smoothly along a sequence $X_0, \ldots, X_n$. In the polynomial DMMs, $x = t/n \mapsto \Pi_x$ is a matrix polynomial. The package `sdrimmR` implements **spline DMMs** [@Vergne:SplineDMM], in which $\Pi_x$ is a matrix spline: a matrix polynomial of degree $d$ on each of $N$ segments $[\alpha_{i-1}, \alpha_i]$, with continuity of the derivatives of order $0, \ldots, r$ at the knots. Three models are available: SpM, of any degree $d$ with $r = d - 1$, and two parametrizations of the cubic splines with $r = 1$, in a power basis (SpH) and in a Hermite basis (Spl). In a B-spline basis,
-$$\Pi_x = \sum_{j=1}^{p} B_j(x)\, \Theta_j, \qquad p = d + 1 + (N-1)(d-r),$$
-where $B_1, \ldots, B_p$ is a basis of the spline space [@deBoor:2001]. Polynomial DMMs ($N = 1$) and piecewise homogeneous Markov chains ($d = 0$) are particular cases.
-
-Models are estimated with the function `fitsdmm()`, whose core is written in C++ with `Rcpp` and `RcppArmadillo` [@Rcpp; @RcppArmadillo]. It provides six estimators (argument `method`):
-
-* `"bspline"`: (penalized) least squares in a B-spline basis, in closed form, for all the models, with an optional difference penalty, i.e., P-splines [@Eilers:1996];
-* `"global"`: least squares for SpM in the power basis of each segment, the continuity conditions being handled by Lagrange multipliers [@Vergne:2008b];
-* `"sequential"` (SpH) and `"hermite"` (Spl): least squares by "allers et retours" along the sequence [@Vergne:2008b], the value and the derivative of the spline at each knot being re-estimated with the data of the two adjacent segments (`update = "two-sided"`, a block Gauss--Seidel algorithm that converges to the least squares estimator);
-* `"em"`: maximum likelihood under the constraint that the B-spline coefficient matrices $\Theta_j$ are stochastic, so that $\Pi_x$ is a mixture of transition matrices; EM algorithm [@Dempster:1977];
-* `"softmax"`: penalized maximum likelihood with a multinomial logistic link [@Agresti:2013], $\Pi_x(u,\cdot) = \mathrm{softmax}(\sum_j B_j(x)\beta_j(u,\cdot))$; Newton--Raphson.
-
-The estimation can be based on one or several sequences. The function returns an object of S3 class `sdmm`, for which it is possible to:
-
-* compute, at any position, the transition matrix with `getTransitionMatrix()` and its stationary law with `getStationaryLaw()`, and the marginal laws along the sequence with `stateProbabilities()`;
-* simulate sequences (`simulate()`);
-* compute log-likelihoods, AIC and BIC with the correct (effective) number of parameters (`loglik()`, `aic()`, `bic()`, `logLik()`), and select the number of segments and the penalty (`selectsdmm()`);
-* plot the transition probabilities with local empirical frequencies (`plot()`, `localFrequencies()`) and compare models (`pidistance()`).
-
-Models can also be specified by their B-spline coefficients (`sdmm()`) or by any function $x \mapsto \Pi_x$ (`fdmm()`), e.g., to simulate from a known drift. Models estimated by the C++ program DRIMM 2.8 [@DRIMM], which implements the least squares estimators of SpM, SpH and Spl, or with its web interface WebDRIMM 2.0 [@WebDRIMM], can be read with `readDrimm()`.
+Drifting Markov models (DMMs) [@Vergne:2008; @Barbu:2019] are non-homogeneous Markov chains of
+order $k$ whose transition matrix $\Pi_{t/n}$ varies along a sequence $X_0, \ldots, X_n$. The
+package `sdrimmR` implements **spline DMMs** [@Vergne:2008b; @Vergne:SplineDMM], in which
+$x = t/n \mapsto \Pi_x$ is a matrix spline: a matrix polynomial of degree $d$ on each of $N$
+segments, glued at the knots with continuous derivatives. In a B-spline basis [@deBoor:2001],
+$$\Pi_x = \sum_{j=1}^{p} B_j(x)\, \Theta_j ,$$
+a combination of a few matrices with local, non-negative weights. Polynomial DMMs ($N = 1$) and
+piecewise homogeneous chains ($d = 0$) are particular cases. The function `fitsdmm()` provides six
+estimators: least squares in closed form in a B-spline basis or with Lagrange multipliers, least
+squares by block updates along the segments for cubic splines with a continuous first derivative,
+P-spline least squares [@Eilers:1996], maximum likelihood with stochastic coefficients by an EM
+algorithm [@Dempster:1977], and penalized maximum likelihood with a multinomial logistic link. The
+package also selects the number of segments and the penalty (`selectsdmm()`), simulates sequences,
+computes parametric bootstrap confidence bands (`bootsdmm()`), handles sets of sequences of
+different lengths on a common relative scale, and reads the models of the C++ program DRIMM
+[@DRIMM] and of its web interface WebDRIMM [@WebDRIMM].
 
 # Statement of need
 
-Homogeneous Markov chains are inadequate for heterogeneous sequences such as genomes, whose composition varies along the sequence. Polynomial DMMs [@Vergne:2008], implemented in `drimmR` [@drimmR] and generalized in `gdrimmR` [@Dumitru:2026], introduce a smooth drift with few parameters, but polynomials are global: a local change of composition requires a high degree. Splines are the standard answer of nonparametric regression [@Wahba:1990; @Ruppert:2003]. Spline DMMs [@Vergne:2008b; @Vergne:SplineDMM] use matrix splines to describe the transition matrices: they are as good as polynomial DMMs for smooth drifts and much better for local features, such as the local peaks of composition of the phage lambda or the abrupt switches of the GC skew of bacterial genomes. `sdrimmR` provides fast estimators of these models (a few seconds for a bacterial genome), including maximum likelihood estimators that guarantee stochastic transition matrices, and model selection tools. Researchers analysing heterogeneous sequences (genomics, but also eye-tracking, sports or behavioral data) could be interested in this package.
+The composition of a genome varies along it, and homogeneous Markov chains are inadequate models
+of such sequences. Polynomial DMMs, implemented in `drimmR` [@drimmR], introduce a smooth drift
+with few parameters, but polynomials are global: a local change of composition requires a high
+degree. Spline DMMs follow local peaks and abrupt changes of composition with a moderate number of
+parameters, while keeping the interpretation of DMMs: at each position, the transition matrix is a
+mixture of a few transition matrices. `sdrimmR` makes these models usable on real data: the
+estimators take a few seconds for a bacterial genome of 4.6 million bases, the maximum likelihood
+estimators guarantee stochastic transition matrices, and the selection and bootstrap tools give a
+complete analysis. It is intended for researchers who analyse heterogeneous sequences: genomes in
+the first place, but also other categorical sequences whose dynamics change along the sequence.
 
 # State of the field
 
-Homogeneous Markov chains are handled by `markovchain` [@Spedicato:2017], hidden Markov models by `depmixS4` [@Visser:2010], semi-Markov models by `smmR` [@Barbu:2023]. Polynomial and generalized linear DMMs are implemented in `drimmR` [@drimmR] and `gdrimmR` [@Dumitru:2026]. Generic spline regression is available in `splines` and `mgcv` [@Wood:2017], but not for the transition matrices of a Markov chain, with stochasticity constraints, decoupling over the contexts and DMM-specific tools. The C++ program DRIMM [@DRIMM] and its web interface WebDRIMM [@WebDRIMM] estimate spline DMMs by least squares; `sdrimmR` is the first R package for spline DMMs, with maximum likelihood and penalized estimators and model selection.
+Homogeneous Markov chains are handled by `markovchain` [@Spedicato:2017], hidden Markov models by
+`depmixS4` [@Visser:2010] and `hmmTMB` [@hmmTMB], semi-Markov models by `smmR` [@Barbu:2023] and
+polynomial DMMs by `drimmR` [@drimmR]. A varying-coefficient multinomial model of the transitions
+can be fitted with `mgcv` [@Wood:2017], but at a much higher cost on long sequences and without the
+tools specific to DMMs: stochastic coefficients, stationary and marginal laws along the sequence,
+comparison of models, simulation. DRIMM and WebDRIMM estimate spline DMMs by least squares only.
+`sdrimmR` is the first R package for spline DMMs.
 
-# Quickstart
+# Software design
 
-The package can be installed from its source directory:
+The computational core is written in C++ with `Rcpp` and `RcppArmadillo` [@Rcpp; @RcppArmadillo].
+All the criteria decouple over the contexts $u \in E^k$: the sufficient statistics (Gram matrices
+of the B-splines and cross products with the indicators of the states) are computed in one pass
+over the sequences, and the B-spline design is banded. The least squares estimators then reduce to
+small linear systems per context; the iterative estimators (block updates, EM, Newton--Raphson)
+work on the same statistics. Models are S3 objects of class `sdmm` (or `fdmm` for a drift given by
+any function $x \mapsto \Pi_x$) with the usual methods (`print`, `summary`, `coef`, `logLik`, `AIC`, `BIC`, `nobs`, `simulate`,
+`plot`; `logLik(m, sequences)` evaluates any sequences, as in `smmR`) and the functions of `drimmR`
+(`getTransitionMatrix()`, `getStationaryLaw()`). Marginal laws are propagated in C++, and transition matrices are
+computed by blocks of positions for the simulation of long sequences. The several implementations
+of the least squares estimators (B-spline basis, Lagrange multipliers, block updates, DRIMM) give
+the same estimator and are checked against each other in the tests, which also run in continuous
+integration with `R CMD check --as-cran`.
 
-```r
-install.packages("sdrimmR", repos = NULL, type = "source")
-```
+\autoref{fig:ecoli} shows the GC skew $(G - C)/(G + C)$ of the stationary laws of $\Pi_{t/n}$
+along the genome of *Escherichia coli* K-12 (4.6 million bases), under a polynomial DMM and under a
+P-spline with 50 segments, both selected by AIC with `selectsdmm()`, with a parametric bootstrap
+band from `bootsdmm()`: the spline locates the abrupt switches of the skew near the origin and the
+terminus of replication, which the polynomial smooths out.
 
-Load the library and the genome of the phage lambda (48502 nucleotides):
+![GC skew of the stationary laws along the genome of *E. coli* K-12: polynomial DMM and P-spline
+selected by AIC, with the 95% parametric bootstrap band of the P-spline (20 replicates) and the skew
+in sliding windows of 50 kb (grey).\label{fig:ecoli}](ecoli.pdf)
+
+A typical session is:
 
 ```r
 library(sdrimmR)
 data(lambda)
 states <- c("a", "c", "g", "t")
+sel <- selectsdmm(lambda, 1, states, N = 40, lambda = 10^(0:4),
+                  method = "softmax", criterion = "AIC")
+plot(sel$best, sequences = lambda, window = 2000)
+bs <- bootsdmm(fitsdmm(lambda, 1, states, N = 40, lambda = 10), B = 100)
+plot(bs)
 ```
 
-A cubic SpM with $N = 4$ segments can be estimated by least squares with Lagrange multipliers or in closed form in the B-spline basis: the estimators are the same, but the linear systems of the latter are much better conditioned:
+# Research impact statement
 
-```r
-m_glob <- fitsdmm(lambda, order = 1, states = states, N = 4,
-                  degree = 3, method = "global")
-m_bs   <- fitsdmm(lambda, 1, states, N = 4, degree = 3,
-                  method = "bspline")
-c(min(m_glob$rcond), min(m_bs$rcond))
-pidistance(m_glob, m_bs)$mean
-```
+`sdrimmR` is the software of the companion methodological paper [@Vergne:SplineDMM], where it is
+used to analyse the genomes of the phage lambda and of *E. coli* (local peaks of composition,
+switches of the GC skew, GC-poor cryptic prophages) and in a simulation study comparing spline DMMs
+with polynomial DMMs and hidden Markov models. It extends the family of packages for drifting
+Markov models (`drimmR`, DRIMM, WebDRIMM) and gives R users access to the spline models of DRIMM,
+with new estimators and inference tools.
 
-```
-[1] 2.470041e-08 2.120769e-02
-[1] 1.517425e-20
-```
+# AI usage disclosure
 
-The allers et retours of SpH converge to the closed form least squares estimator of the cubic splines with continuous first derivative, which has 120 parameters, against 84 for the cubic SpM:
-
-```r
-m_q <- fitsdmm(lambda, 1, states, N = 4, method = "sequential",
-               nar = 5, update = "two-sided")
-m_c1 <- fitsdmm(lambda, 1, states, N = 4, degree = 3,
-                smoothness = 1, method = "bspline")
-c(distance = pidistance(m_q, m_c1)$mean, npar.SpH = m_q$npar,
-  npar.SpM = m_glob$npar)
-```
-
-```
-    distance     npar.SpH     npar.SpM 
-8.064149e-07 1.200000e+02 8.400000e+01 
-```
-
-Penalized maximum likelihood with a logistic link and 20 segments, with the penalty selected by BIC, and maximum likelihood with stochastic coefficients and $N$ selected by BIC:
-
-```r
-sel <- selectsdmm(lambda, 1, states, N = 20, lambda = 10^(0:5),
-                  method = "softmax", criterion = "BIC")
-m_em <- selectsdmm(lambda, 1, states, N = 1:10,
-                   method = "em")$best
-sapply(list(global = m_glob, em = m_em, softmax = sel$best), BIC)
-```
-
-```
-  global       em  softmax 
-133124.5 133044.3 133031.0 
-```
-
-The transition matrix at position $t = 24000$, a plot of the transition probabilities with local frequencies, and a simulated sequence:
-
-```r
-round(getTransitionMatrix(sel$best, pos = 24000), 4)
-```
-
-```
-       a      c      g      t
-a 0.3089 0.1964 0.2010 0.2937
-c 0.3112 0.2081 0.2370 0.2437
-g 0.2546 0.2692 0.2270 0.2492
-t 0.2040 0.2227 0.2652 0.3081
-```
-
-```r
-x <- simulate(sel$best, seed = 1)
-```
-
-BIC keeps the large scale trend of the genome. With more knots and AIC, the splines also follow
-the local peaks of composition, which polynomial DMMs cannot represent; `plot()` shows, for each
-nucleotide, $P(X_t = v)$ under several models together with sliding window frequencies:
-
-```r
-m_p5 <- fitsdmm(lambda, 1, states, N = 1, degree = 5,
-                method = "global")
-m_peaks <- fitsdmm(lambda, 1, states, N = 80, method = "softmax",
-                   lambda = 10)
-sapply(list(poly.d5 = m_p5, spline.N80 = m_peaks), AIC)
-```
-
-```
-   poly.d5 spline.N80 
-  132410.5   132020.9 
-```
-
-```r
-plot(m_peaks, sequences = lambda, window = 2000,
-     compare = list("polynomial DMM, d = 5" = m_p5))
-```
+The code, tests and documentation of `sdrimmR`, and drafts of this paper, were written with the
+help of Claude (Anthropic; Claude Opus models, through Claude Code). The author designed the models
+and the package, took the design decisions, directed the work at each step, and reviewed and
+tested the code, in particular by comparing the implementations with each other and with DRIMM.
+The author takes full responsibility for the software and the paper.
 
 # References

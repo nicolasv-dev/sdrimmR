@@ -19,7 +19,7 @@ fdmm(states, order, length, Pi, init = NULL)
 \item{Pi}{A function of \eqn{x \in [0,1]} returning a \eqn{|E|^k \times |E|}
 stochastic matrix.}
 
-\item{init}{Law of the first \eqn{k}-word (default: stationary law of \eqn{\Pi_{k/n}}).}
+\item{init}{Law of the first \eqn{k}-word (default: stationary law of \eqn{\Pi_{(k-1)/n}}).}
 
 \item{x}{An object.}
 

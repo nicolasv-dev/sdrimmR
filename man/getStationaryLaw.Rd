@@ -24,6 +24,10 @@ A probability vector of length \eqn{|E|^k} (or \eqn{|E|} if \eqn{k = 0}).
 Stationary law of the homogeneous Markov chain of \eqn{k}-words with
   transition matrix \eqn{\Pi_{t/n}}.
 }
+\note{
+\pkg{drimmR} and \pkg{gdrimmR} have functions with the same name: if one of them is
+  attached after \pkg{sdrimmR}, call \code{sdrimmR::getStationaryLaw()}.
+}
 \examples{
 data(lambda)
 m <- fitsdmm(lambda[1:5001], 1, c("a", "c", "g", "t"), N = 2)

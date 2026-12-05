@@ -1,9 +1,8 @@
 // sdrimmR: estimation of drifting Markov models by polynomial splines
 //
-// C++ port (RcppArmadillo) of the spline estimators of the DRIMM 2.5 software
-// (N. Vergne, Laboratoire Statistique & Genome, 2008: classes Splines_M,
-// Splines and Splines_H), with the corrections described in the package
-// documentation, and of the new estimators (B-spline least squares,
+// C++ implementation (RcppArmadillo) of the spline estimators of the DRIMM
+// software (N. Vergne, Laboratoire Statistique & Genome, 2008: classes Splines_M,
+// Splines and Splines_H) and of the other estimators (B-spline least squares,
 // constrained maximum likelihood by EM, penalized softmax maximum likelihood).
 //
 // Conventions (all functions):
@@ -686,4 +685,35 @@ IntegerVector cpp_simulate(NumericVector A, int L, int nctx, int s, int k,
     z[t] = v;
   }
   return z;
+}
+
+// Marginal laws P(X_t = v), t = 0..L-1, of a drifting Markov chain of order k:
+// A = transition matrices [L x nctx x s] (column-major), mu = law of the first k-word
+// (contexts indexed with the last letter varying fastest).
+// [[Rcpp::export]]
+NumericMatrix cpp_marginals(NumericVector A, NumericVector mu, int L, int nctx, int s, int k) {
+  NumericMatrix marg(L, s);
+  int sk1 = 1;
+  for (int m = 0; m < k - 1; m++) sk1 *= s;          // s^(k-1)
+  // first k positions: letters of the first k-word
+  for (int t = 0; t < k && t < L; t++) {
+    int p = 1;
+    for (int m = 0; m < k - 1 - t; m++) p *= s;
+    for (int w = 0; w < nctx; w++) marg(t, (w / p) % s) += mu[w];
+  }
+  std::vector<double> v(mu.begin(), mu.end()), vn(nctx);
+  for (int t = k; t < L; t++) {
+    std::fill(vn.begin(), vn.end(), 0.0);
+    for (int u = 0; u < nctx; u++) {
+      if (v[u] == 0.0) continue;
+      int base = (u % sk1) * s;
+      for (int y = 0; y < s; y++) {
+        double j = v[u] * A[t + L * (u + nctx * y)];
+        marg(t, y) += j;
+        vn[base + y] += j;
+      }
+    }
+    v.swap(vn);
+  }
+  return marg;
 }

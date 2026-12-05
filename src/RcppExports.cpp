@@ -156,6 +156,22 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// cpp_marginals
+NumericMatrix cpp_marginals(NumericVector A, NumericVector mu, int L, int nctx, int s, int k);
+RcppExport SEXP _sdrimmR_cpp_marginals(SEXP ASEXP, SEXP muSEXP, SEXP LSEXP, SEXP nctxSEXP, SEXP sSEXP, SEXP kSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type A(ASEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type mu(muSEXP);
+    Rcpp::traits::input_parameter< int >::type L(LSEXP);
+    Rcpp::traits::input_parameter< int >::type nctx(nctxSEXP);
+    Rcpp::traits::input_parameter< int >::type s(sSEXP);
+    Rcpp::traits::input_parameter< int >::type k(kSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_marginals(A, mu, L, nctx, s, k));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_sdrimmR_cpp_ls_stats", (DL_FUNC) &_sdrimmR_cpp_ls_stats, 5},
@@ -167,6 +183,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_sdrimmR_cpp_em", (DL_FUNC) &_sdrimmR_cpp_em, 6},
     {"_sdrimmR_cpp_softmax", (DL_FUNC) &_sdrimmR_cpp_softmax, 8},
     {"_sdrimmR_cpp_simulate", (DL_FUNC) &_sdrimmR_cpp_simulate, 6},
+    {"_sdrimmR_cpp_marginals", (DL_FUNC) &_sdrimmR_cpp_marginals, 6},
     {NULL, NULL, 0}
 };
 

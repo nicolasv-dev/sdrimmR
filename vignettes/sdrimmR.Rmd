@@ -160,6 +160,38 @@ plot(sp, sequences = lambda, window = 2000,
                                           p5$npar)))
 ```
 
+# Confidence bands
+
+`bootsdmm()` computes pointwise confidence bands by parametric bootstrap: sequences are
+simulated from the fitted model (same number and lengths as the data), the model is refitted
+with the same number of segments and penalty, and percentile bands are returned for
+$P(X_t = v)$ (or for the transition probabilities, `type = "transitions"`). The fast least squares
+estimators are well suited to this:
+
+```{r boot, fig.height = 6.5, fig.width = 9, out.width = "100%"}
+b20 <- fitsdmm(lambda, 1, E, N = 20, method = "bspline", lambda = 10)
+bs <- bootsdmm(b20, B = 30, seed = 1)
+bs
+plot(bs)
+```
+
+# Sequences of different lengths
+
+With several sequences, positions are normalized by default by the length of the longest one
+(`positions = "absolute"`), as in `drimmR`. With `positions = "relative"`, each sequence is
+normalized by its own length: the model then describes a common drift from the beginning to the
+end of sequences of different lengths (genes, UTRs, replichores, ...). A relative model can
+simulate sequences of any length.
+
+```{r relative}
+seqs <- list(lambda[1:20001], lambda[20002:30001], lambda[30002:48502])
+lengths(seqs)
+r <- fitsdmm(seqs, 1, E, N = 4, positions = "relative")
+r$positions
+getTransitionMatrix(r, r$length / 2)     # middle of every sequence
+length(simulate(r, sequence_size = 5000, seed = 1))
+```
+
 # Interface with DRIMM
 
 The least squares estimators of SpM, SpH and Spl are also implemented in the C++ program DRIMM 2.8
@@ -168,17 +200,24 @@ without installation through its web interface WebDRIMM 2.0
 (<https://github.com/nicolasv-dev/webdrimm>). Their model files can be read with `readDrimm()`;
 sequences can be written in FASTA format with `writeFasta()`:
 
-```{r drimm, eval = FALSE}
-writeFasta(x, "x.fa")
-system("DRIMM -SpM -deg 3 -N 4 -order 1 -s x.fa -a dna.alpha -out res")
-d <- readDrimm("res.config_0.out", E)
-pidistance(d, g)$mean    # about 1e-10: same estimator
+```{r drimm-run, eval = FALSE}
+writeFasta(lambda[1:10001], "lambda10k.fa")
+system("DRIMM -SpM -deg 3 -N 4 -order 1 -s lambda10k.fa -a dna.alpha -out lambda10k")
+```
+
+The package contains the file written by this command:
+
+```{r drimm}
+d <- readDrimm(system.file("extdata", "lambda10k.config_0.out", package = "sdrimmR"), E)
+d
+g10 <- fitsdmm(lambda[1:10001], 1, E, N = 4, method = "global")
+pidistance(d, g10)$mean    # same estimator
 ```
 
 # Other functions
 
 `getStationaryLaw()`, `stateProbabilities()` (marginal laws along the sequence),
-`localFrequencies()` (non-parametric local transition frequencies), `loglik()`, `aic()`, `bic()`,
+`localFrequencies()` (non-parametric local transition frequencies), `logLik()`, `AIC()`, `BIC()` (also for new sequences: `logLik(m, sequences)`),
 `simulate()`, `plot()`.
 
 # References

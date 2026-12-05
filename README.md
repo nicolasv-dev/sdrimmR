@@ -34,8 +34,8 @@ The estimators are implemented in C++ (Rcpp / RcppArmadillo).
 ## Installation
 
 ```r
-if (!require("devtools")) install.packages("devtools")
-devtools::install_git(url = "https://plmlab.math.cnrs.fr/lmrs/statistique/sdrimmR", dependencies = TRUE, build_vignettes = TRUE)
+if (!require("remotes")) install.packages("remotes")
+remotes::install_github("nicolasv-dev/sdrimmR", dependencies = TRUE, build_vignettes = TRUE)
 ```
 
 ## Example
@@ -58,14 +58,26 @@ sel$table
 # penalized maximum likelihood (P-splines with a logistic link)
 s <- fitsdmm(x, 1, E, N = 20, method = "softmax", lambda = 100)
 plot(s, sequences = x, window = 1000)
+
+# parametric bootstrap confidence bands (N and lambda fixed)
+bs <- bootsdmm(b, B = 50, seed = 1)
+plot(bs)
+
+# several sequences of different lengths on a common relative scale
+r <- fitsdmm(list(lambda[1:8001], lambda[20001:24001]), 1, E, N = 2, positions = "relative")
 ```
+
+A longer script that exercises all the functions is in `examples/tour.R`.
 
 Other functions:
 
+* parametric bootstrap confidence bands: `bootsdmm()`;
 * models given by their coefficients or by any function `Pi(x)`: `sdmm()`, `fdmm()`,
   then `simulate()`;
 * comparison of models: `pidistance()`;
-* log-likelihood and information criteria: `loglik()`, `aic()`, `bic()`;
+* log-likelihood and information criteria, for the training sequences or for any other
+  sequences: `logLik(m)`, `logLik(m, sequences)`, `AIC()`, `BIC()` (methods of the `stats`
+  functions, as in `smmR`);
 * laws along the sequence: `getStationaryLaw()`, `stateProbabilities()`;
 * local and sliding window frequencies: `localFrequencies()`, `slidingFrequencies()`;
 * B-spline basis: `splineBasis()`;
@@ -75,6 +87,16 @@ Other functions:
 
 The package follows the conventions of `drimmR` and `gdrimmR` (`fitsdmm` ~ `fitdmm`,
 `getTransitionMatrix`, `getStationaryLaw`, `loglik`, `aic`, `bic`, `simulate`, ...).
+
+## Getting help and contributing
+
+Questions, bug reports and suggestions are welcome as issues on
+<https://github.com/nicolasv-dev/sdrimmR/issues>; see [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[code of conduct](CODE_OF_CONDUCT.md).
+
+## Citation
+
+`citation("sdrimmR")` gives the references of the package and of the methods.
 
 ## Reference
 

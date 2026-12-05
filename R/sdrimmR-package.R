@@ -23,6 +23,13 @@
 #' maximum likelihood under stochasticity constraints, \code{"softmax"}: penalized
 #' maximum likelihood with a multinomial logistic link).
 #'
+#' @examples
+#' data(lambda)
+#' E <- c("a", "c", "g", "t")
+#' sel <- selectsdmm(lambda[1:20001], 1, E, N = 1:4, criterion = "AIC")
+#' sel$table
+#' plot(sel$best, sequences = lambda[1:20001], window = 1000)
+#'
 #' @references
 #' \insertRef{Ver08}{sdrimmR}
 #'
@@ -34,5 +41,6 @@
 #'
 #' @importFrom Rdpack reprompt
 #' @importFrom Rcpp sourceCpp
+#' @importFrom stats logLik AIC BIC nobs
 #' @useDynLib sdrimmR, .registration = TRUE
 "_PACKAGE"

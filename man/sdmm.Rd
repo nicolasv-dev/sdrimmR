@@ -36,7 +36,7 @@ sdmm(
 
 \item{link}{\code{"identity"} or \code{"softmax"}.}
 
-\item{init}{Law of the first \eqn{k}-word (default: stationary law of \eqn{\Pi_{k/n}}).}
+\item{init}{Law of the first \eqn{k}-word (default: stationary law of \eqn{\Pi_{(k-1)/n}}).}
 }
 \value{
 An object of class \code{sdmm}.

@@ -5,3 +5,7 @@
 ^.*\.Rproj$
 ^\.gitignore$
 ^\.gitlab-ci\.yml$
+^CONTRIBUTING\.md$
+^CODE_OF_CONDUCT\.md$
+^examples$
+^\.github$

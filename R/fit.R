@@ -61,8 +61,13 @@
 #' estimated \eqn{\Pi_{t/n}} are set to zero and the rows renormalized when the
 #' transition matrices are used (as in DRIMM); see \code{\link{getTransitionMatrix}}.
 #'
-#' Positions are normalized by \eqn{n} = (length of the longest sequence) - 1, as in
-#' \code{drimmR}. For several sequences, the criteria are summed over the sequences
+#' With \code{positions = "absolute"} (default), positions are normalized by \eqn{n} =
+#' (length of the longest sequence) - 1, as in \code{drimmR}: position \eqn{t} has the same
+#' meaning in all the sequences. With \code{positions = "relative"}, position \eqn{t} of a
+#' sequence of length \eqn{n_i + 1} is normalized by its own length, \eqn{x = t / n_i}: the
+#' drift is then described on a common relative scale (beginning, middle, end) for sequences
+#' of different lengths, such as genes, UTRs or the two replichores of a bacterial
+#' chromosome. For several sequences, the criteria are summed over the sequences
 #' (DRIMM option \code{-ss}).
 #'
 #' @param sequences A character vector or a list of character vectors.
@@ -83,9 +88,19 @@
 #'   knot is re-estimated with its two adjacent segments, block Gauss-Seidel algorithm, as in
 #'   DRIMM 2.7), or \code{"one-sided"} (original version of the thesis, one adjacent
 #'   segment; this version does not converge and is kept for comparison only).
-#' @param init.estim Law of the first \eqn{k} letters: \code{"stationary"} (default,
-#'   stationary law of \eqn{\Pi_{k/n}}), \code{"mle"}, \code{"freq"}, \code{"prod"},
-#'   \code{"unif"} or a probability vector of length \eqn{|E|^k}.
+#' @param init.estim Initial law, i.e., law of the word \eqn{X_0 \cdots X_{k-1}} of the first
+#'   \eqn{k} letters, as in \code{drimmR}: \code{"stationary"} (default: stationary law, on the
+#'   words of length \eqn{k}, of \eqn{\Pi_{(k-1)/n}}, the transition matrix at the position of
+#'   the last letter of the word, as in \code{drimmR} and DRIMM), \code{"mle"} (frequencies of the
+#'   first \eqn{k}-words of the sequences; a Dirac mass for a single sequence), \code{"freq"}
+#'   (frequencies of all the \eqn{k}-words), \code{"prod"} (product of the frequencies of the
+#'   letters), \code{"unif"} or a probability vector of length \eqn{|E|^k} (words in the order of
+#'   \code{states}, last letter varying fastest).
+#' @param subset Optional logical vector, one value per transition (transitions \eqn{X_{t-k}
+#'   \cdots X_{t-1} \to X_t}, \eqn{t = k, \ldots, n}, of the sequences in turn): only the
+#'   transitions with \code{TRUE} are used for the estimation (used by \code{\link{cvsdmm}}).
+#' @param positions \code{"absolute"} (default) or \code{"relative"}: normalization of the
+#'   positions of several sequences of different lengths (see Details).
 #' @param control List: \code{maxit} (default 1000) and \code{tol} (default 1e-9) for
 #'   the iterative algorithms.
 #'
@@ -94,9 +109,11 @@
 #'   \code{degree}, \code{smoothness}, \code{method}, \code{link}, \code{basis},
 #'   \code{coef} (array \eqn{p \times |E| \times |E|^k} of the coefficients in the basis),
 #'   \code{npar} (number of free parameters, or effective number for penalized
-#'   estimators), \code{loglik}, \code{nobs}, \code{init.estim}, \code{rcond}
+#'   estimators), \code{loglik}, \code{nobs} (number of states of the sequences, used by BIC, as
+#'   in \code{drimmR}), \code{init.estim}, \code{rcond}
 #'   (reciprocal condition numbers of the linear systems), \code{criterion}
-#'   (least squares criterion along the iterations, \code{"hermite"}).
+#'   (least squares criterion along the iterations, \code{"hermite"}), \code{positions}
+#'   and \code{seqlengths} (lengths of the sequences).
 #' @author Nicolas Vergne
 #' @references
 #' \insertRef{Ver08}{sdrimmR}
@@ -116,14 +133,20 @@
 #' m3 <- fitsdmm(x, order = 1, states = c("a", "c", "g", "t"), N = 8, method = "softmax",
 #'               lambda = 10)
 #' m3
+#' ## two sequences of different lengths on a common relative scale
+#' m4 <- fitsdmm(list(lambda[1:8001], lambda[20001:24001]), 1, c("a", "c", "g", "t"),
+#'               N = 2, positions = "relative")
+#' m4$seqlengths
 fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
                     method = c("bspline", "global", "hermite", "sequential", "em", "softmax"),
                     knots = NULL, smoothness = degree - 1, lambda = 0, pen.order = 2,
                     nar = 10, update = c("two-sided", "one-sided"),
-                    init.estim = "stationary", control = list()) {
+                    init.estim = "stationary", positions = c("absolute", "relative"),
+                    subset = NULL, control = list()) {
   cl <- match.call()
   method <- match.arg(method)
   update <- match.arg(update)
+  positions <- match.arg(positions)
   .check_states(states)
   sequences <- .check_sequences(sequences, states)
   if (!.is_valid_integer(order) || order < 0) stop("'order' must be a non-negative integer")
@@ -149,7 +172,14 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
 
   dat <- .prepare_data(sequences, states, order)
   if (is.null(dat) || nrow(dat) == 0) stop("No transition observed")
-  x <- dat$t / n
+  if (!is.null(subset)) {
+    if (!is.logical(subset) || length(subset) != nrow(dat))
+      stop("'subset' must be a logical vector with one value per transition (", nrow(dat), ")")
+    dat <- dat[subset, , drop = FALSE]
+    if (nrow(dat) == 0) stop("No transition in 'subset'")
+  }
+  seqlengths <- lengths(sequences)
+  x <- .normalized_positions(dat, seqlengths, n, positions)
   cc <- dat$ctx - 1L
   yy <- dat$y - 1L
   ctxn <- .get_mers(order, states)
@@ -233,7 +263,9 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
                           nar = if (method %in% c("hermite", "sequential")) nar,
                           lambda = lambda, pen.order = pen.order, basis = basis,
                           link = link, coef = coef, npar = npar, edf = edf,
-                          nobs = nrow(dat), nseq = length(sequences),
+                          nobs = if (is.null(subset)) sum(seqlengths) else nrow(dat),
+                          nseq = length(sequences),
+                          positions = positions, seqlengths = seqlengths,
                           rcond = rcond, criterion = crit, iter = iter,
                           init.estim = NULL),
                      class = "sdmm")
@@ -244,11 +276,13 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
   ## law of the first k letters
   if (order > 0) {
     if (identical(init.estim, "stationary")) {
-      model$init.estim <- getStationaryLaw(model, order)
+      model$init.estim <- getStationaryLaw(model, order - 1L)
     } else {
       model$init.estim <- .init_law(init.estim, sequences, states, order)
     }
   }
+  ## log-likelihood of the initial k-words (as in drimmR and DRIMM)
+  model$loglik <- model$loglik + sum(.init_loglik(model, sequences))
   model
 }
 
@@ -258,4 +292,24 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
   t <- unique(round(seq(0, model$length, length.out = npos)))
   A <- .trans_array(model, t, raw = TRUE)
   mean(A < -1e-12)
+}
+
+## Normalized positions x = t / n (absolute) or t / n_i (relative) of the transitions in 'dat'
+.normalized_positions <- function(dat, seqlengths, n, positions = "absolute") {
+  if (identical(positions, "relative")) {
+    ni <- pmax(seqlengths[dat$seq] - 1L, 1L)
+    dat$t / ni
+  } else dat$t / n
+}
+
+## log mu(X_0 ... X_{k-1}) of each sequence under the initial law of the model (0 if k = 0)
+.init_loglik <- function(model, sequences) {
+  k <- model$order
+  if (k == 0L) return(numeric(length(sequences)))
+  s <- length(model$states)
+  vapply(sequences, function(sq) {
+    if (length(sq) < k) return(0)
+    w <- .context_index(match(sq, model$states) - 1L, k, k, s)
+    log(unname(model$init.estim[w]))
+  }, numeric(1))
 }

@@ -5,9 +5,9 @@
 \alias{simulate.fdmm}
 \title{Simulate sequences from a drifting Markov model}
 \usage{
-\method{simulate}{sdmm}(object, nsim = 1, seed = NULL, model_size = NULL, ...)
+\method{simulate}{sdmm}(object, nsim = 1, seed = NULL, sequence_size = NULL, ...)
 
-\method{simulate}{fdmm}(object, nsim = 1, seed = NULL, model_size = NULL, ...)
+\method{simulate}{fdmm}(object, nsim = 1, seed = NULL, sequence_size = NULL, ...)
 }
 \arguments{
 \item{object}{An object of class \code{sdmm} or \code{fdmm}.}
@@ -16,7 +16,11 @@
 
 \item{seed}{Optional random seed.}
 
-\item{model_size}{Length of the simulated sequences (default \eqn{n+1}).}
+\item{sequence_size}{Number of simulated states, i.e., length of the simulated sequences
+\eqn{X_0, \ldots, X_m} (\eqn{m + 1} letters; default \eqn{n + 1}, the length of the
+model), as in \code{drimmR}. For a model
+fitted with \code{positions = "relative"}, any length can be simulated: the whole drift
+\eqn{x \in [0, 1]} is then spread over the simulated sequence.}
 
 \item{...}{Not used.}
 }

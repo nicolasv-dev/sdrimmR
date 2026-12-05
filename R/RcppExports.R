@@ -55,3 +55,7 @@ cpp_simulate <- function(A, L, nctx, s, k, start) {
     .Call(`_sdrimmR_cpp_simulate`, A, L, nctx, s, k, start)
 }
 
+cpp_marginals <- function(A, mu, L, nctx, s, k) {
+    .Call(`_sdrimmR_cpp_marginals`, A, mu, L, nctx, s, k)
+}
+

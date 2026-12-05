@@ -103,7 +103,7 @@ test_that("simulation, distances and laws", {
   Pi <- function(u) getTransitionMatrix(m, round(u * 20000))
   fm <- fdmm(E, 1, 20000, Pi)
   expect_lt(pidistance(fm, m)$mean, 1e-20)
-  expect_equal(loglik(fm, z), loglik(m, z))
+  expect_equal(logLik(fm, z), logLik(m, z), ignore_attr = TRUE)
   sel <- selectsdmm(z, 1, E, N = 1:3, method = "bspline")
   expect_equal(nrow(sel$table), 3)
 })

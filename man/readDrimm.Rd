@@ -33,8 +33,19 @@ Reads a configuration file \code{<basename>.config_<num>.out} written
   normalization of the positions, negative values set to 0 for \code{-SpM} and
   \code{-SpH}, absolute values for the inner segments of \code{-Spl}, rows
   renormalized). The model can then be compared with the estimators of
-  \code{\link{fitsdmm}} (\code{\link{pidistance}}, \code{\link{loglik}},
+  \code{\link{fitsdmm}} (\code{\link{pidistance}}, \code{\link[=logLik.sdmm]{logLik}},
   \code{\link{plot.fdmm}}).
+}
+\examples{
+## model file written by DRIMM 2.8 for the first 10001 bases of the phage lambda:
+## DRIMM -SpM -deg 3 -N 4 -order 1 -s lambda10k.fa -a dna.alpha -out lambda10k
+f <- system.file("extdata", "lambda10k.config_0.out", package = "sdrimmR")
+d <- readDrimm(f, states = c("a", "c", "g", "t"))
+d
+## same estimator in R
+data(lambda)
+m <- fitsdmm(lambda[1:10001], 1, c("a", "c", "g", "t"), N = 4, method = "global")
+pidistance(d, m)$mean
 }
 \author{
 Nicolas Vergne

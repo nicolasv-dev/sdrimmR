@@ -25,3 +25,13 @@ Mean distance between the transition matrices of two models (an
   \deqn{\frac{1}{|T|} \sum_{t \in T} \frac{1}{|E|^k} \sum_{u} \sum_{v} |\hat\Pi_{t/n}(u,v) - \Pi_{t/n}(u,v)|^q}
   with \eqn{q = 2} (\code{"L2"}) or \eqn{q = 1} (\code{"L1"}).
 }
+\examples{
+data(lambda)
+E <- c("a", "c", "g", "t")
+truth <- fitsdmm(lambda[1:20001], 1, E, N = 4, method = "em")
+x <- simulate(truth, seed = 1)
+fit1 <- fitsdmm(x, 1, E, N = 1)   # polynomial DMM
+fit4 <- fitsdmm(x, 1, E, N = 4)   # cubic spline DMM, 4 segments
+pidistance(fit1, truth)$mean
+pidistance(fit4, truth)$mean
+}

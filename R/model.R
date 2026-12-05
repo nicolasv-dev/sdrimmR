@@ -21,7 +21,7 @@
 #' @param knots Optional interior knots (overrides \code{N}).
 #' @param smoothness Continuity order at the knots (default \eqn{d-1}).
 #' @param link \code{"identity"} or \code{"softmax"}.
-#' @param init Law of the first \eqn{k}-word (default: stationary law of \eqn{\Pi_{k/n}}).
+#' @param init Law of the first \eqn{k}-word (default: stationary law of \eqn{\Pi_{(k-1)/n}}).
 #' @return An object of class \code{sdmm}.
 #' @author Nicolas Vergne
 #' @export
@@ -59,7 +59,7 @@ sdmm <- function(states, order, coef, length, N = 4, degree = 3, knots = NULL,
                           link = link, coef = arr, npar = nctx * (s - 1) * p,
                           lambda = 0, init.estim = NULL),
                      class = "sdmm")
-  if (order > 0) model$init.estim <- if (is.null(init)) getStationaryLaw(model, order) else init
+  if (order > 0) model$init.estim <- if (is.null(init)) getStationaryLaw(model, order - 1L) else init
   model
 }
 
@@ -75,7 +75,7 @@ sdmm <- function(states, order, coef, length, N = 4, degree = 3, knots = NULL,
 #' @param length Model length \eqn{n}.
 #' @param Pi A function of \eqn{x \in [0,1]} returning a \eqn{|E|^k \times |E|}
 #'   stochastic matrix.
-#' @param init Law of the first \eqn{k}-word (default: stationary law of \eqn{\Pi_{k/n}}).
+#' @param init Law of the first \eqn{k}-word (default: stationary law of \eqn{\Pi_{(k-1)/n}}).
 #' @return An object of class \code{fdmm}.
 #' @author Nicolas Vergne
 #' @export
@@ -98,7 +98,7 @@ fdmm <- function(states, order, length, Pi, init = NULL) {
   model <- structure(list(states = states, order = order, length = length, Pi = Pi,
                           method = "function", init.estim = NULL),
                      class = "fdmm")
-  if (order > 0) model$init.estim <- if (is.null(init)) getStationaryLaw(model, order) else init
+  if (order > 0) model$init.estim <- if (is.null(init)) getStationaryLaw(model, order - 1L) else init
   model
 }
 
