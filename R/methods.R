@@ -114,6 +114,7 @@ summary.sdmm <- function(object, ...) {
   res <- list(model = x, loglik = x$loglik, npar = x$npar,
               AIC = -2 * x$loglik + 2 * x$npar,
               BIC = -2 * x$loglik + log(x$nobs) * x$npar,
+              GCV = x$gcv,
               min.rcond = if (!is.null(x$rcond)) min(x$rcond),
               negative = x$negative)
   class(res) <- "summary.sdmm"
@@ -123,7 +124,8 @@ summary.sdmm <- function(object, ...) {
 #' @export
 print.summary.sdmm <- function(x, ...) {
   print(x$model)
-  cat("  AIC:", format(x$AIC, digits = 8), "  BIC:", format(x$BIC, digits = 8), "\n")
+  cat("  AIC:", format(x$AIC, digits = 8), "  BIC:", format(x$BIC, digits = 8),
+      if (!is.null(x$GCV)) paste("  GCV:", format(x$GCV, digits = 8)), "\n")
   if (!is.null(x$min.rcond))
     cat("  smallest reciprocal condition number of the linear systems:",
         format(x$min.rcond, digits = 3), "\n")

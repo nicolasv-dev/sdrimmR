@@ -83,7 +83,9 @@ An object of class \code{sdmm}: a list with components \code{states},
   in \code{drimmR}), \code{init.estim}, \code{rcond}
   (reciprocal condition numbers of the linear systems), \code{criterion}
   (least squares criterion along the iterations, \code{"hermite"}), \code{positions}
-  and \code{seqlengths} (lengths of the sequences).
+  and \code{seqlengths} (lengths of the sequences), \code{rss} (least squares criterion: residual
+  sum of squares of the indicators of the observed states), \code{ntrans} (number of
+  transitions) and \code{gcv} (generalized cross-validation, see \code{\link{selectsdmm}}).
 }
 \description{
 Estimates a \eqn{k}-th order drifting Markov model whose transition

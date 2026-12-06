@@ -113,7 +113,9 @@
 #'   in \code{drimmR}), \code{init.estim}, \code{rcond}
 #'   (reciprocal condition numbers of the linear systems), \code{criterion}
 #'   (least squares criterion along the iterations, \code{"hermite"}), \code{positions}
-#'   and \code{seqlengths} (lengths of the sequences).
+#'   and \code{seqlengths} (lengths of the sequences), \code{rss} (least squares criterion: residual
+#'   sum of squares of the indicators of the observed states), \code{ntrans} (number of
+#'   transitions) and \code{gcv} (generalized cross-validation, see \code{\link{selectsdmm}}).
 #' @author Nicolas Vergne
 #' @references
 #' \insertRef{Ver08}{sdrimmR}
@@ -272,6 +274,12 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
   P <- .trans_rows(model, x, dat$ctx)
   pt <- P[cbind(seq_len(nrow(dat)), dat$y)]
   model$loglik <- if (any(pt <= 0)) -Inf else sum(log(pt))
+  ## least squares criterion (residual sum of squares) and generalized cross-validation
+  Praw <- if (link == "identity") .trans_rows(model, x, dat$ctx, raw = TRUE) else P
+  Praw[cbind(seq_len(nrow(dat)), dat$y)] <- Praw[cbind(seq_len(nrow(dat)), dat$y)] - 1
+  model$rss <- sum(Praw^2)
+  model$ntrans <- nrow(dat)
+  model$gcv <- .gcv(model$rss, model$ntrans, npar, s)
   model$negative <- .count_negative(model)
   ## law of the first k letters
   if (order > 0) {
@@ -312,4 +320,13 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
     w <- .context_index(match(sq, model$states) - 1L, k, k, s)
     log(unname(model$init.estim[w]))
   }, numeric(1))
+}
+
+## Generalized cross-validation of a least squares fit of the transition matrices:
+## GCV = (RSS / N) / (1 - p / (N (s - 1)))^2, N transitions, p free parameters (effective for
+## P-splines), s - 1 free coordinates per transition (rows sum to one)
+.gcv <- function(rss, ntrans, npar, s) {
+  den <- 1 - npar / (ntrans * (s - 1))
+  if (den <= 0) return(Inf)
+  rss / ntrans / den^2
 }

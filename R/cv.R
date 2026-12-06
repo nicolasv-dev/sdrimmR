@@ -26,7 +26,8 @@
 #'   \code{lambda}, \code{positions}, ...).
 #' @return A list of class \code{cvsdmm}: \code{logscore} (sum of the logarithmic scores, i.e.,
 #'   out-of-sample log-likelihood of the transitions), \code{brier} (mean quadratic score per
-#'   transition), \code{by.fold} (data frame), \code{K}, \code{blocklength} and \code{fold}
+#'   transition), \code{rmse} (root mean squared error of prediction, in units of probability:
+#'   \eqn{\sqrt{brier / |E|}}), \code{by.fold} (data frame), \code{K}, \code{blocklength} and \code{fold}
 #'   (fold of each transition).
 #' @author Nicolas Vergne
 #' @seealso \code{\link{fitsdmm}}, \code{\link{selectsdmm}}
@@ -47,7 +48,7 @@ cvsdmm <- function(sequences, order, states, K = 10, blocklength = NULL, ...) {
   if (is.null(dat) || nrow(dat) == 0) stop("No transition observed")
   if (is.null(blocklength)) blocklength <- max(1L, floor(nrow(dat) / (20 * K)))
   ## blocks of consecutive transitions within each sequence, interleaved over the folds
-  idx <- ave(seq_len(nrow(dat)), dat$seq, FUN = seq_along) - 1L
+  idx <- stats::ave(seq_len(nrow(dat)), dat$seq, FUN = seq_along) - 1L
   blk <- cumsum(c(TRUE, diff(idx %/% blocklength) != 0 | diff(dat$seq) != 0))
   fold <- (blk - 1L) %% K + 1L
   lens <- lengths(sequences)
@@ -65,7 +66,8 @@ cvsdmm <- function(sequences, order, states, K = 10, blocklength = NULL, ...) {
     by$logscore[f] <- sum(log(pmax(pv, 1e-300)))
     by$brier[f] <- sum((P - Y)^2)
   }
-  structure(list(logscore = sum(by$logscore), brier = sum(by$brier) / sum(by$ntrans),
+  brier <- sum(by$brier) / sum(by$ntrans)
+  structure(list(logscore = sum(by$logscore), brier = brier, rmse = sqrt(brier / length(states)),
                  by.fold = by, K = K, blocklength = blocklength, fold = fold),
             class = "cvsdmm")
 }
@@ -78,5 +80,6 @@ print.cvsdmm <- function(x, ...) {
       " transitions)\n", sep = "")
   cat("  logarithmic score (out-of-sample log-likelihood):", format(x$logscore, digits = 10), "\n")
   cat("  quadratic (Brier) score per transition:", format(x$brier, digits = 6), "\n")
+  cat("  root mean squared error of prediction:", format(x$rmse, digits = 6), "\n")
   invisible(x)
 }

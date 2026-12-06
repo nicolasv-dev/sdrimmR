@@ -29,7 +29,8 @@ transitions divided by \eqn{20 K}, i.e., 20 blocks per fold).}
 \value{
 A list of class \code{cvsdmm}: \code{logscore} (sum of the logarithmic scores, i.e.,
   out-of-sample log-likelihood of the transitions), \code{brier} (mean quadratic score per
-  transition), \code{by.fold} (data frame), \code{K}, \code{blocklength} and \code{fold}
+  transition), \code{rmse} (root mean squared error of prediction, in units of probability:
+  \eqn{\sqrt{brier / |E|}}), \code{by.fold} (data frame), \code{K}, \code{blocklength} and \code{fold}
   (fold of each transition).
 }
 \description{

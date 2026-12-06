@@ -171,3 +171,20 @@ test_that("subset and blocked cross-validation", {
   cvr <- cvsdmm(list(lambda[1:3001], lambda[5001:7001]), 1, E, K = 3, N = 2, positions = "relative")
   expect_equal(sum(cvr$by.fold$ntrans), 5000)
 })
+
+test_that("least squares criteria: residual sum of squares, GCV, RMSE of prediction", {
+  x <- lambda[1:6001]
+  m <- fitsdmm(x, 1, E, N = 3)
+  dat <- sdrimmR:::.prepare_data(list(x), E, 1)
+  P <- sdrimmR:::.trans_rows(m, dat$t / m$length, dat$ctx, raw = TRUE)
+  Y <- matrix(0, nrow(dat), 4); Y[cbind(seq_len(nrow(dat)), dat$y)] <- 1
+  expect_equal(m$rss, sum((P - Y)^2))
+  expect_equal(m$gcv, m$rss / 6000 / (1 - m$npar / (6000 * 3))^2)
+  ## the least squares estimator minimizes the residual sum of squares
+  expect_lt(m$rss, fitsdmm(x, 1, E, N = 3, method = "em")$rss + 1e-8)
+  sel <- selectsdmm(x, 1, E, N = 1:4, criterion = "GCV")
+  expect_equal(sel$best$N, sel$table$N[which.min(sel$table$GCV)])
+  expect_output(print(summary(m)), "GCV")
+  cv <- cvsdmm(x, 1, E, K = 3, N = 2)
+  expect_equal(cv$rmse, sqrt(cv$brier / 4))
+})

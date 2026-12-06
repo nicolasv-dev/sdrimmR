@@ -11,7 +11,7 @@ selectsdmm(
   N = 1:8,
   degree = 3,
   lambda = 0,
-  criterion = c("BIC", "AIC"),
+  criterion = c("BIC", "AIC", "GCV"),
   ...
 )
 }
@@ -28,7 +28,11 @@ selectsdmm(
 
 \item{lambda}{Vector of penalties (methods \code{"bspline"} and \code{"softmax"}).}
 
-\item{criterion}{\code{"BIC"} (default) or \code{"AIC"}, used to choose the best model.}
+\item{criterion}{\code{"BIC"} (default), \code{"AIC"} or \code{"GCV"} (generalized
+cross-validation of the least squares criterion, \eqn{GCV = (RSS/N) / (1 - p / (N(s-1)))^2},
+with \eqn{RSS} the residual sum of squares, \eqn{N} the number of transitions and \eqn{p} the
+(effective) number of parameters; the natural criterion for the least squares estimators,
+which do not maximize the likelihood), used to choose the best model.}
 
 \item{...}{Further arguments passed to \code{\link{fitsdmm}} (\code{smoothness},
 \code{method}, ...).

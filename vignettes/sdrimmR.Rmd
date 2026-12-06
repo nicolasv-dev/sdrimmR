@@ -103,13 +103,24 @@ getTransitionMatrix(s, 10000)
 
 `selectsdmm()` fits a grid of numbers of segments and/or penalties and returns AIC and BIC (with
 the correct number of parameters $|E|^k(|E|-1)(N+d)$, or the effective number of parameters
-for penalized fits):
+for penalized fits), and the generalized cross-validation criterion GCV of the least squares
+criterion, the natural choice for the least squares estimators (`criterion = "GCV"`), which do not
+maximize the likelihood:
 
 ```{r select}
 sel <- selectsdmm(x, 1, E, N = 1:6, method = "bspline")
 sel$table
 sel2 <- selectsdmm(x, 1, E, N = 20, lambda = 10^(0:4), method = "softmax", criterion = "AIC")
 sel2$table
+sel3 <- selectsdmm(x, 1, E, N = 20, lambda = 10^(0:4), method = "bspline", criterion = "GCV")
+sel3$best$lambda
+```
+
+`cvsdmm()` compares any model specification by blocked cross-validation, with the logarithmic
+score, the quadratic (Brier) score and the root mean squared error of prediction:
+
+```{r cv}
+cvsdmm(x, 1, E, K = 5, N = 20, method = "bspline", lambda = sel3$best$lambda)
 ```
 
 # Simulation and comparison with a known model

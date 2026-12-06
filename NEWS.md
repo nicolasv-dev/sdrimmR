@@ -3,6 +3,10 @@
 * `fitsdmm(positions = "relative")`: positions normalized by the length of each sequence, to
   describe a common drift (beginning, middle, end) of sequences of different lengths; the
   log-likelihood (`logLik()`), the simulation (any length) and the bootstrap follow.
+* Least squares criteria: every fit stores its residual sum of squares (`rss`) and its generalized
+  cross-validation criterion (`gcv`); `selectsdmm(criterion = "GCV")` selects the least squares
+  estimators with the criterion they minimize; `cvsdmm()` also returns the root mean squared
+  error of prediction (`rmse`, in units of probability).
 * New `cvsdmm()`: blocked cross-validation (interleaved blocks of positions), out-of-sample
   logarithmic and quadratic (Brier) scores, to compare models of any kind without counting
   parameters; `fitsdmm(subset = )` fits the model on a subset of the transitions.
