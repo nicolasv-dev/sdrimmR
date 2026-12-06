@@ -172,6 +172,39 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// cpp_ls_stats_local
+List cpp_ls_stats_local(IntegerVector ctx, IntegerVector y, NumericVector x, const arma::vec& kn, int ord, int nctx, int s);
+RcppExport SEXP _sdrimmR_cpp_ls_stats_local(SEXP ctxSEXP, SEXP ySEXP, SEXP xSEXP, SEXP knSEXP, SEXP ordSEXP, SEXP nctxSEXP, SEXP sSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< IntegerVector >::type ctx(ctxSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type y(ySEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type x(xSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type kn(knSEXP);
+    Rcpp::traits::input_parameter< int >::type ord(ordSEXP);
+    Rcpp::traits::input_parameter< int >::type nctx(nctxSEXP);
+    Rcpp::traits::input_parameter< int >::type s(sSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_ls_stats_local(ctx, y, x, kn, ord, nctx, s));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_rows_local
+NumericMatrix cpp_rows_local(NumericVector x, IntegerVector ctx, const arma::vec& kn, int ord, const arma::cube& coef, bool softmax);
+RcppExport SEXP _sdrimmR_cpp_rows_local(SEXP xSEXP, SEXP ctxSEXP, SEXP knSEXP, SEXP ordSEXP, SEXP coefSEXP, SEXP softmaxSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type x(xSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type ctx(ctxSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type kn(knSEXP);
+    Rcpp::traits::input_parameter< int >::type ord(ordSEXP);
+    Rcpp::traits::input_parameter< const arma::cube& >::type coef(coefSEXP);
+    Rcpp::traits::input_parameter< bool >::type softmax(softmaxSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_rows_local(x, ctx, kn, ord, coef, softmax));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_sdrimmR_cpp_ls_stats", (DL_FUNC) &_sdrimmR_cpp_ls_stats, 5},
@@ -184,6 +217,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_sdrimmR_cpp_softmax", (DL_FUNC) &_sdrimmR_cpp_softmax, 8},
     {"_sdrimmR_cpp_simulate", (DL_FUNC) &_sdrimmR_cpp_simulate, 6},
     {"_sdrimmR_cpp_marginals", (DL_FUNC) &_sdrimmR_cpp_marginals, 6},
+    {"_sdrimmR_cpp_ls_stats_local", (DL_FUNC) &_sdrimmR_cpp_ls_stats_local, 7},
+    {"_sdrimmR_cpp_rows_local", (DL_FUNC) &_sdrimmR_cpp_rows_local, 6},
     {NULL, NULL, 0}
 };
 

@@ -38,9 +38,17 @@ static double fact(int n) {
 
 // Solve A X = B; pseudo-inverse if A is singular. Returns rcond in rc.
 static arma::mat robust_solve(const arma::mat& A, const arma::mat& B, double& rc) {
-  rc = arma::rcond(A);
   arma::mat X;
   bool ok = false;
+  if (A.n_rows > 300) {
+    // large (banded) systems of splines with many knots: the dense reciprocal condition number
+    // costs O(p^3); solve() detects the band structure. rc is not computed (NA).
+    rc = NA_REAL;
+    ok = arma::solve(X, A, B, arma::solve_opts::no_approx);
+    if (!ok) X = arma::pinv(A) * B;
+    return X;
+  }
+  rc = arma::rcond(A);
   if (std::isfinite(rc) && rc > 1e-15) {
     ok = arma::solve(X, A, B, arma::solve_opts::no_approx);
   }
@@ -716,4 +724,87 @@ NumericMatrix cpp_marginals(NumericVector A, NumericVector mu, int L, int nctx, 
     v.swap(vn);
   }
   return marg;
+}
+
+// ---------------------------------------------------------------------------
+// B-splines evaluated locally (Cox-de Boor), without building the n x p design matrix: at each x,
+// only the ord = d + 1 B-splines of the knot interval of x are non-zero. Used for many knots on
+// long sequences (memory independent of the number of segments).
+// ---------------------------------------------------------------------------
+
+// non-zero B-splines of order ord at x for the full knot vector kn (with multiplicities, as
+// splines::splineDesign); returns the index (0-based) of the first one, values in out[0..ord-1]
+static int bsp_local(double x, const arma::vec& kn, int ord, double* out) {
+  int nk = kn.n_elem, p = nk - ord;
+  // knot interval [kn[mu], kn[mu+1]) with ord - 1 <= mu <= p - 1 (right end closed)
+  int lo = ord - 1, hi = p;            // search mu in [lo, hi)
+  if (x >= kn[p]) { // last interval, closed on the right
+    int mu = p - 1;
+    while (mu > lo && kn[mu] == kn[mu + 1]) mu--;
+    lo = mu; hi = mu + 1;
+  }
+  while (hi - lo > 1) { int mid = (lo + hi) / 2; if (kn[mid] <= x) lo = mid; else hi = mid; }
+  int mu = lo;
+  std::vector<double> left(ord), right(ord);
+  out[0] = 1.0;
+  for (int j = 1; j < ord; j++) {
+    left[j] = x - kn[mu + 1 - j];
+    right[j] = kn[mu + j] - x;
+    double saved = 0.0;
+    for (int r = 0; r < j; r++) {
+      double den = right[r + 1] + left[j - r];
+      double temp = den > 0 ? out[r] / den : 0.0;
+      out[r] = saved + right[r + 1] * temp;
+      saved = left[j - r] * temp;
+    }
+    out[j] = saved;
+  }
+  return mu - ord + 1;
+}
+
+//' Least squares statistics G_u, R_u with locally evaluated B-splines (internal)
+//' @noRd
+// [[Rcpp::export]]
+List cpp_ls_stats_local(IntegerVector ctx, IntegerVector y, NumericVector x, const arma::vec& kn,
+                        int ord, int nctx, int s) {
+  int p = kn.n_elem - ord;
+  arma::cube G(p, p, nctx, arma::fill::zeros);
+  arma::cube R(p, s, nctx, arma::fill::zeros);
+  arma::vec cnt(nctx, arma::fill::zeros);
+  std::vector<double> b(ord);
+  for (int i = 0; i < x.size(); i++) {
+    int u = ctx[i], f = bsp_local(x[i], kn, ord, b.data());
+    arma::mat& Gu = G.slice(u);
+    for (int a = 0; a < ord; a++) {
+      R(f + a, y[i], u) += b[a];
+      for (int c = 0; c < ord; c++) Gu(f + a, f + c) += b[a] * b[c];
+    }
+    cnt[u] += 1.0;
+  }
+  return List::create(_["G"] = G, _["R"] = R, _["count"] = cnt);
+}
+
+//' Rows of the transition matrices at x for contexts ctx (1-based), local B-splines (internal)
+//' @noRd
+// [[Rcpp::export]]
+NumericMatrix cpp_rows_local(NumericVector x, IntegerVector ctx, const arma::vec& kn, int ord,
+                             const arma::cube& coef, bool softmax) {
+  int n = x.size(), s = coef.n_cols;
+  NumericMatrix out(n, s);
+  std::vector<double> b(ord), e(s);
+  for (int i = 0; i < n; i++) {
+    int f = bsp_local(x[i], kn, ord, b.data()), u = ctx[i] - 1;
+    for (int v = 0; v < s; v++) {
+      double acc = 0.0;
+      for (int a = 0; a < ord; a++) acc += b[a] * coef(f + a, v, u);
+      e[v] = acc;
+    }
+    if (softmax) {
+      double m = *std::max_element(e.begin(), e.end()), tot = 0.0;
+      for (int v = 0; v < s; v++) { e[v] = std::exp(e[v] - m); tot += e[v]; }
+      for (int v = 0; v < s; v++) e[v] /= tot;
+    }
+    for (int v = 0; v < s; v++) out(i, v) = e[v];
+  }
+  return out;
 }

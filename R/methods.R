@@ -6,7 +6,12 @@
 .trans_rows <- function(model, x, ctx, raw = FALSE) {
   s <- length(model$states)
   out <- matrix(0, length(x), s)
-  if (inherits(model, "sdmm")) {
+  if (inherits(model, "sdmm") && model$basis$type == "bspline") {
+    ## B-splines evaluated locally (no n x p design matrix)
+    b <- model$basis
+    out <- cpp_rows_local(x, as.integer(ctx), .full_knots(b$alpha, b$degree, b$smoothness),
+                          b$degree + 1L, model$coef, model$link == "softmax")
+  } else if (inherits(model, "sdmm")) {
     D <- .design(model$basis, x)
     for (u in unique(ctx)) {
       idx <- which(ctx == u)
@@ -43,7 +48,16 @@
   nctx <- s^model$order
   x <- t / model$length
   A <- array(0, c(length(t), nctx, s))
-  if (inherits(model, "sdmm")) {
+  if (inherits(model, "sdmm") && model$basis$type == "bspline") {
+    b <- model$basis
+    kn <- .full_knots(b$alpha, b$degree, b$smoothness)
+    for (u in seq_len(nctx)) {
+      E <- cpp_rows_local(x, rep(as.integer(u), length(x)), kn, b$degree + 1L, model$coef,
+                          model$link == "softmax")
+      if (!raw) E <- .normalize_rows(E)
+      A[, u, ] <- E
+    }
+  } else if (inherits(model, "sdmm")) {
     D <- .design(model$basis, x)
     for (u in seq_len(nctx)) {
       E <- D %*% matrix(model$coef[, , u], ncol = s)

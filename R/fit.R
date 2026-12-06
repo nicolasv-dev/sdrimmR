@@ -218,11 +218,13 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
     rcond <- res$rcond
     npar <- nctx * (s - 1) * pdim
   } else {
-    D <- .design(basis, x)
-    p <- ncol(D)
+    ## method "bspline": B-splines evaluated locally (memory independent of the number of
+    ## segments); EM and softmax use the design matrix
+    D <- if (method == "bspline") NULL else .design(basis, x)
+    p <- if (is.null(D)) pdim else ncol(D)
     P <- .penalty_matrix(p, pen.order)
     if (method == "bspline") {
-      st <- cpp_ls_stats(cc, yy, D, nctx, s)
+      st <- cpp_ls_stats_local(cc, yy, x, .full_knots(alpha, degree, smoothness), degree + 1L, nctx, s)
       sol <- cpp_ls_solve(st$G, st$R, P, lambda)
       coef <- sol$theta
       rcond <- sol$rcond

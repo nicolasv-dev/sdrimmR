@@ -3,6 +3,10 @@
 * `fitsdmm(positions = "relative")`: positions normalized by the length of each sequence, to
   describe a common drift (beginning, middle, end) of sequences of different lengths; the
   log-likelihood (`logLik()`), the simulation (any length) and the bootstrap follow.
+* `method = "bspline"`: the B-splines are evaluated locally in C++ (Cox-de Boor recursion, only
+  the `degree + 1` non-zero ones at each position) for the estimation and for the transition
+  matrices, instead of building the `n x p` design matrix: thousands of segments can be used on
+  a bacterial genome (memory independent of `N`; banded linear systems).
 * Least squares criteria: every fit stores its residual sum of squares (`rss`) and its generalized
   cross-validation criterion (`gcv`); `selectsdmm(criterion = "GCV")` selects the least squares
   estimators with the criterion they minimize; `cvsdmm()` also returns the root mean squared

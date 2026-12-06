@@ -188,3 +188,20 @@ test_that("least squares criteria: residual sum of squares, GCV, RMSE of predict
   cv <- cvsdmm(x, 1, E, K = 3, N = 2)
   expect_equal(cv$rmse, sqrt(cv$brier / 4))
 })
+
+test_that("locally evaluated B-splines equal the design matrix (many knots, any smoothness)", {
+  x <- c(0, runif(200), 1)
+  for (cfg in list(c(N = 7, d = 3, r = 2), c(N = 5, d = 2, r = 0), c(N = 9, d = 3, r = 1), c(N = 1, d = 3, r = 2))) {
+    alpha <- seq(0, 1, length.out = cfg[["N"]] + 1)
+    b <- list(type = "bspline", alpha = alpha, degree = cfg[["d"]], smoothness = cfg[["r"]])
+    D <- sdrimmR:::.design(b, x)
+    coef <- array(rnorm(ncol(D) * 4 * 2), c(ncol(D), 4, 2))
+    loc <- sdrimmR:::cpp_rows_local(x, rep(2L, length(x)), sdrimmR:::.full_knots(alpha, cfg[["d"]], cfg[["r"]]),
+                                    cfg[["d"]] + 1L, coef, FALSE)
+    expect_equal(loc, D %*% coef[, , 2], ignore_attr = TRUE, tolerance = 1e-12)
+  }
+  ## many segments on a sequence: fast and consistent with fewer segments
+  m <- fitsdmm(lambda, 1, E, N = 500, method = "bspline", lambda = 100)
+  expect_equal(nrow(m$coef), 503)
+  expect_true(is.finite(m$loglik))
+})

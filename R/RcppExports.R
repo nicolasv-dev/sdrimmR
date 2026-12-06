@@ -59,3 +59,15 @@ cpp_marginals <- function(A, mu, L, nctx, s, k) {
     .Call(`_sdrimmR_cpp_marginals`, A, mu, L, nctx, s, k)
 }
 
+#' Least squares statistics G_u, R_u with locally evaluated B-splines (internal)
+#' @noRd
+cpp_ls_stats_local <- function(ctx, y, x, kn, ord, nctx, s) {
+    .Call(`_sdrimmR_cpp_ls_stats_local`, ctx, y, x, kn, ord, nctx, s)
+}
+
+#' Rows of the transition matrices at x for contexts ctx (1-based), local B-splines (internal)
+#' @noRd
+cpp_rows_local <- function(x, ctx, kn, ord, coef, softmax) {
+    .Call(`_sdrimmR_cpp_rows_local`, x, ctx, kn, ord, coef, softmax)
+}
+
