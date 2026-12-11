@@ -61,14 +61,38 @@
 #' estimated \eqn{\Pi_{t/n}} are set to zero and the rows renormalized when the
 #' transition matrices are used (as in DRIMM); see \code{\link{getTransitionMatrix}}.
 #'
-#' With \code{positions = "absolute"} (default), positions are normalized by \eqn{n} =
-#' (length of the longest sequence) - 1, as in \code{drimmR}: position \eqn{t} has the same
-#' meaning in all the sequences. With \code{positions = "relative"}, position \eqn{t} of a
-#' sequence of length \eqn{n_i + 1} is normalized by its own length, \eqn{x = t / n_i}: the
-#' drift is then described on a common relative scale (beginning, middle, end) for sequences
-#' of different lengths, such as genes, UTRs or the two replichores of a bacterial
-#' chromosome. For several sequences, the criteria are summed over the sequences
-#' (DRIMM option \code{-ss}).
+#' Several sequences (same conventions as \code{drimmR::fitdmm} and \code{gdrimmR::fitgdmm}).
+#' The sequence \eqn{h}, \eqn{X_0, \ldots, X_{m_h}}, is the beginning (or the whole) of a
+#' drifting Markov chain of size \eqn{n_h \geq m_h}, and the transition into \eqn{X_t} has
+#' the position \eqn{x = t / n_h}; the positions are real numbers of \eqn{[0, 1]}, they need
+#' not coincide between sequences. The sizes \eqn{n_h} cover the four settings of Barbu and
+#' Vergne (2019):
+#' \describe{
+#'   \item{(b1) complete sequences of chains of the same size:}{all the options coincide.}
+#'   \item{(b2) incomplete sequences of chains of the same size \eqn{n}:}{absolute positions.
+#'     \code{positions = "absolute"} (default of \code{fit.method = "sum"}) takes for \eqn{n} the
+#'     length of the longest sequence minus one, as in \code{drimmR}: position \eqn{t} has the
+#'     same meaning in all the sequences, and a sequence shorter than the longest one only
+#'     informs the beginning of the drift. \code{model.size = n} gives a larger common size.}
+#'   \item{(b3) complete sequences of chains of different sizes:}{relative positions
+#'     \eqn{x = t / m_h}, \code{positions = "relative"} (default of \code{fit.method = "mean"}):
+#'     the drift is described on a common relative scale (beginning, middle, end) for sequences
+#'     of different lengths, such as genes, UTRs or the two replichores of a bacterial
+#'     chromosome.}
+#'   \item{(b4) incomplete sequences of chains of different, known sizes:}{\code{model.size =
+#'     c(n_1, ..., n_H)}.}
+#' }
+#' In each setting, the sequences are combined by \code{fit.method}: \code{"sum"} (default)
+#' sums the criteria over the sequences (DRIMM option \code{-ss}); \code{"mean"} fits each
+#' sequence alone (with its size \eqn{n_h}) and averages the coefficients of the splines
+#' (DRIMM option \code{-sm}): mean of the transition matrices for the identity link, mean on
+#' the logit scale for \code{"softmax"}; each sequence must then be long enough to be fitted
+#' alone, and \code{npar} is the mean of the numbers of parameters of the fits. For instance,
+#' \code{fit.method = "sum", positions = "relative"} estimates the model of the setting (b3)
+#' from all the sequences at once. The fitted model has the length \eqn{n = \max_h n_h};
+#' \code{logLik()}, \code{cvsdmm()} and \code{bootsdmm()} use the size \eqn{n_h} of each
+#' sequence (with one size per sequence, \code{logLik()} needs the sequences used for the fit,
+#' in the same order).
 #'
 #' @param sequences A character vector or a list of character vectors.
 #' @param order Order \eqn{k \geq 0} of the Markov chain.
@@ -99,8 +123,16 @@
 #' @param subset Optional logical vector, one value per transition (transitions \eqn{X_{t-k}
 #'   \cdots X_{t-1} \to X_t}, \eqn{t = k, \ldots, n}, of the sequences in turn): only the
 #'   transitions with \code{TRUE} are used for the estimation (used by \code{\link{cvsdmm}}).
-#' @param positions \code{"absolute"} (default) or \code{"relative"}: normalization of the
-#'   positions of several sequences of different lengths (see Details).
+#' @param positions \code{"absolute"} (default for \code{fit.method = "sum"}) or
+#'   \code{"relative"} (default for \code{fit.method = "mean"}): normalization of the
+#'   positions of several sequences of different lengths. Ignored if \code{model.size} is
+#'   given; see Details.
+#' @param fit.method For several sequences, \code{"sum"} (default, criteria summed over the
+#'   sequences) or \code{"mean"} (mean of the estimators of the sequences); see Details.
+#' @param model.size Size(s) of the drifting Markov chain(s) of which the sequences are the
+#'   beginning: one integer \eqn{n} common to all the sequences (at least the length of the
+#'   longest one minus one) or one integer \eqn{n_h} per sequence (at least its length minus
+#'   one). Give either \code{positions} or \code{model.size}; see Details.
 #' @param control List: \code{maxit} (default 1000) and \code{tol} (default 1e-9) for
 #'   the iterative algorithms.
 #'
@@ -113,7 +145,8 @@
 #'   in \code{drimmR}), \code{init.estim}, \code{rcond}
 #'   (reciprocal condition numbers of the linear systems), \code{criterion}
 #'   (least squares criterion along the iterations, \code{"hermite"}), \code{positions}
-#'   and \code{seqlengths} (lengths of the sequences), \code{rss} (least squares criterion: residual
+#'   (\code{"absolute"}, \code{"relative"} or \code{"given"}), \code{model.sizes} (sizes
+#'   \eqn{n_h}), \code{fit.method} and \code{seqlengths} (lengths of the sequences), \code{rss} (least squares criterion: residual
 #'   sum of squares of the indicators of the observed states), \code{ntrans} (number of
 #'   transitions) and \code{gcv} (generalized cross-validation, see \code{\link{selectsdmm}}).
 #' @author Nicolas Vergne
@@ -139,16 +172,34 @@
 #' m4 <- fitsdmm(list(lambda[1:8001], lambda[20001:24001]), 1, c("a", "c", "g", "t"),
 #'               N = 2, positions = "relative")
 #' m4$seqlengths
+#' ## settings (b1) to (b4) for two sequences of lengths 3001 and 2001 (see Details)
+#' x1 <- lambda[1:3001]; x2 <- lambda[5001:7001]
+#' E <- c("a", "c", "g", "t")
+#' m_abs  <- fitsdmm(list(x1, x2), 1, E, N = 2)                         # (b2) n = 3000
+#' m_rel  <- fitsdmm(list(x1, x2), 1, E, N = 2, positions = "relative") # (b3)
+#' m_mean <- fitsdmm(list(x1, x2), 1, E, N = 2, fit.method = "mean")   # (b3), mean
+#' m_big  <- fitsdmm(list(x1, x2), 1, E, N = 2, model.size = 6000)     # (b2) n = 6000
+#' m_b4   <- fitsdmm(list(x1, x2), 1, E, N = 2, model.size = c(4000, 2500))  # (b4)
+#' m_b4$model.sizes
+#' sapply(list(absolute = m_abs, relative = m_rel, mean = m_mean, n6000 = m_big, b4 = m_b4),
+#'        function(m) getTransitionMatrix(m, pos = 0)["a", "a"])
+#' logLik(m_b4, list(x1, x2))
 fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
                     method = c("bspline", "global", "hermite", "sequential", "em", "softmax"),
                     knots = NULL, smoothness = degree - 1, lambda = 0, pen.order = 2,
                     nar = 10, update = c("two-sided", "one-sided"),
-                    init.estim = "stationary", positions = c("absolute", "relative"),
-                    subset = NULL, control = list()) {
+                    init.estim = "stationary", positions = NULL,
+                    subset = NULL, control = list(), fit.method = c("sum", "mean"),
+                    model.size = NULL) {
   cl <- match.call()
   method <- match.arg(method)
   update <- match.arg(update)
-  positions <- match.arg(positions)
+  fit.method <- match.arg(fit.method)
+  if (!is.null(model.size) && !is.null(positions))
+    stop("Give either 'positions' or 'model.size', not both")
+  positions.arg <- positions
+  if (is.null(positions)) positions <- if (fit.method == "mean") "relative" else "absolute"
+  positions <- match.arg(positions, c("absolute", "relative"))
   .check_states(states)
   sequences <- .check_sequences(sequences, states)
   if (!.is_valid_integer(order) || order < 0) stop("'order' must be a non-negative integer")
@@ -158,8 +209,16 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
   force(smoothness)
   s <- length(states)
   nctx <- s^order
-  n <- max(lengths(sequences)) - 1L
+  ## sizes n_h of the chains of which the sequences are the beginning: the transition into X_t
+  ## of the sequence h has the position t / n_h
+  sizes <- .model_sizes(sequences, positions, model.size)
+  if (!is.null(model.size)) positions <- if (length(model.size) == 1L) "absolute" else "given"
+  n <- max(sizes)
   if (n < 1) stop("Sequences are too short")
+  if (fit.method == "mean" && length(sequences) > 1L)
+    return(.fit_mean_sdmm(cl, sequences, order, states, N, degree, method, knots, smoothness,
+                          lambda, pen.order, nar, update, init.estim, subset, ctrl, sizes,
+                          positions, positions.arg, model.size))
   alpha <- .make_knots(N, knots)
   N <- length(alpha) - 1L
   if (method %in% c("hermite", "sequential")) {
@@ -181,7 +240,7 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
     if (nrow(dat) == 0) stop("No transition in 'subset'")
   }
   seqlengths <- lengths(sequences)
-  x <- .normalized_positions(dat, seqlengths, n, positions)
+  x <- .normalized_positions(dat, sizes)
   cc <- dat$ctx - 1L
   yy <- dat$y - 1L
   ctxn <- .get_mers(order, states)
@@ -270,9 +329,20 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
                           nobs = if (is.null(subset)) sum(seqlengths) else nrow(dat),
                           nseq = length(sequences),
                           positions = positions, seqlengths = seqlengths,
+                          model.sizes = as.integer(sizes), fit.method = fit.method,
                           rcond = rcond, criterion = crit, iter = iter,
                           init.estim = NULL),
                      class = "sdmm")
+  .finish_sdmm(model, dat, x, sequences, init.estim)
+}
+
+## Log-likelihood, least squares criterion, GCV, negative entries and initial law of a fitted
+## model, the transitions 'dat' having the normalized positions 'x'
+.finish_sdmm <- function(model, dat, x, sequences, init.estim) {
+  s <- length(model$states)
+  order <- model$order
+  link <- model$link
+  npar <- model$npar
   P <- .trans_rows(model, x, dat$ctx)
   pt <- P[cbind(seq_len(nrow(dat)), dat$y)]
   model$loglik <- if (any(pt <= 0)) -Inf else sum(log(pt))
@@ -288,7 +358,7 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
     if (identical(init.estim, "stationary")) {
       model$init.estim <- getStationaryLaw(model, order - 1L)
     } else {
-      model$init.estim <- .init_law(init.estim, sequences, states, order)
+      model$init.estim <- .init_law(init.estim, sequences, model$states, order)
     }
   }
   ## log-likelihood of the initial k-words (as in drimmR and DRIMM)
@@ -304,12 +374,83 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
   mean(A < -1e-12)
 }
 
-## Normalized positions x = t / n (absolute) or t / n_i (relative) of the transitions in 'dat'
-.normalized_positions <- function(dat, seqlengths, n, positions = "absolute") {
-  if (identical(positions, "relative")) {
-    ni <- pmax(seqlengths[dat$seq] - 1L, 1L)
-    dat$t / ni
-  } else dat$t / n
+## Normalized positions x = t / n_h of the transitions in 'dat' (n_h = size of the chain of the
+## sequence h: n for absolute positions, length - 1 for relative positions)
+.normalized_positions <- function(dat, sizes) {
+  dat$t / pmax(sizes[dat$seq], 1L)
+}
+
+## Sizes n_h of the chains of the sequences, from 'positions' and 'model.size' of fitsdmm()
+.model_sizes <- function(sequences, positions, model.size) {
+  own <- lengths(sequences) - 1L
+  H <- length(sequences)
+  if (is.null(model.size))
+    return(if (positions == "relative") pmax(own, 1L) else rep(max(own), H))
+  if (!is.numeric(model.size) || anyNA(model.size) || any(model.size < 1) ||
+      any(model.size != round(model.size)))
+    stop("'model.size' must be a positive integer or a vector of positive integers")
+  if (!(length(model.size) %in% c(1L, H)))
+    stop("'model.size' must be one integer (size n common to all the sequences) or one ",
+         "integer per sequence (", H, " values)")
+  sizes <- as.integer(rep_len(model.size, H))
+  if (any(sizes < own))
+    stop("'model.size' must be at least the length of each sequence minus one: a sequence ",
+         "X_0, ..., X_m is (the beginning of) a chain of size n >= m")
+  sizes
+}
+
+## Sizes n_h used to evaluate a model on sequences (log-likelihood, cross-validation)
+.eval_sizes <- function(x, sequences) {
+  own <- lengths(sequences) - 1L
+  pos <- if (is.null(x$positions)) "absolute" else x$positions
+  if (pos == "relative") return(pmax(own, 1L))
+  if (pos == "given") {
+    if (length(sequences) != length(x$model.sizes) || any(own > x$model.sizes))
+      stop("The model was fitted with one size per sequence ('model.size'): give the ",
+           "sequences used for the fit, in the same order")
+    return(x$model.sizes)
+  }
+  if (max(own) > x$length) stop("Sequence longer than the model (n + 1)")
+  rep(x$length, length(sequences))
+}
+
+## fit.method = "mean": each sequence is fitted alone with the size n_h of its chain, and the
+## coefficients of the splines are averaged (identity link: mean of the transition matrices;
+## softmax link: mean on the logit scale)
+.fit_mean_sdmm <- function(cl, sequences, order, states, N, degree, method, knots, smoothness,
+                           lambda, pen.order, nar, update, init.estim, subset, ctrl, sizes,
+                           positions, positions.arg, model.size) {
+  H <- length(sequences)
+  dat <- .prepare_data(sequences, states, order)
+  if (is.null(dat) || nrow(dat) == 0) stop("No transition observed")
+  if (!is.null(subset) && (!is.logical(subset) || length(subset) != nrow(dat)))
+    stop("'subset' must be a logical vector with one value per transition (", nrow(dat), ")")
+  fits <- lapply(seq_len(H), function(h) tryCatch(
+    fitsdmm(sequences[h], order, states, N = N, degree = degree, method = method,
+            knots = knots, smoothness = smoothness, lambda = lambda, pen.order = pen.order,
+            nar = nar, update = update,
+            init.estim = if (is.numeric(init.estim)) init.estim else "unif",
+            subset = if (is.null(subset)) NULL else subset[dat$seq == h],
+            control = ctrl, model.size = sizes[h]),
+    error = function(e) stop("fit.method = \"mean\": sequence ", h,
+                             " cannot be fitted alone (", conditionMessage(e),
+                             "); use fit.method = \"sum\"", call. = FALSE)))
+  model <- fits[[1]]
+  model$coef[] <- Reduce(`+`, lapply(fits, function(f) f$coef)) / H
+  model$npar <- mean(vapply(fits, function(f) f$npar, numeric(1)))
+  model$edf <- NULL
+  model$rcond <- NULL; model$criterion <- NULL; model$iter <- NULL
+  model$call <- cl
+  model$length <- max(sizes)
+  model$nseq <- H
+  model$seqlengths <- lengths(sequences)
+  model$model.sizes <- as.integer(sizes)
+  model$positions <- positions
+  model$fit.method <- "mean"
+  model$init.estim <- NULL
+  if (!is.null(subset)) dat <- dat[subset, , drop = FALSE]
+  model$nobs <- if (is.null(subset)) sum(lengths(sequences)) else nrow(dat)
+  .finish_sdmm(model, dat, .normalized_positions(dat, sizes), sequences, init.estim)
 }
 
 ## log mu(X_0 ... X_{k-1}) of each sequence under the initial law of the model (0 if k = 0)

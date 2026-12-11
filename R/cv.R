@@ -58,7 +58,8 @@ cvsdmm <- function(sequences, order, states, K = 10, blocklength = NULL, ...) {
     test <- fold == f
     m <- fitsdmm(sequences, order, states, subset = !test, ...)
     d <- dat[test, , drop = FALSE]
-    xx <- .normalized_positions(d, lens, n, if (is.null(m$positions)) "absolute" else m$positions)
+    xx <- .normalized_positions(d, if (is.null(m$model.sizes)) .eval_sizes(m, sequences)
+                                   else m$model.sizes)
     P <- .trans_rows(m, xx, d$ctx)
     pv <- P[cbind(seq_len(nrow(d)), d$y)]
     Y <- matrix(0, nrow(d), length(states)); Y[cbind(seq_len(nrow(d)), d$y)] <- 1

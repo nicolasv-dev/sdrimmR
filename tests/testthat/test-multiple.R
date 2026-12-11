@@ -1,0 +1,61 @@
+## Several sequences: fit.method ("sum", "mean") and model.size
+
+E <- c("a", "c", "g", "t")
+x1 <- lambda[1:3001]       # m_1 = 3000
+x2 <- lambda[5001:7001]    # m_2 = 2000
+
+test_that("model.size: common size or one size per sequence", {
+  fs <- function(...) fitsdmm(list(x1, x2), 1, E, N = 2, init.estim = "freq", ...)
+  a <- fs()
+  expect_equal(a$positions, "absolute")
+  expect_equal(a$model.sizes, c(3000L, 3000L))
+  expect_equal(fs(model.size = 3000)$coef, a$coef)
+  expect_equal(fs(model.size = c(3000, 2000))$coef, fs(positions = "relative")$coef)
+  big <- fs(model.size = 6000)
+  expect_equal(big$length, 6000L)
+  expect_false(isTRUE(all.equal(big$coef, a$coef)))
+  b4 <- fs(model.size = c(4000, 2500))
+  expect_equal(b4$positions, "given")
+  expect_equal(b4$model.sizes, c(4000L, 2500L))
+  expect_equal(b4$length, 4000L)
+  # log-likelihood of each sequence with its size n_h
+  ll <- attr(logLik(b4, list(x1, x2)), "by.sequence")
+  y1 <- b4; y1$positions <- "absolute"; y1$length <- 4000L
+  y2 <- b4; y2$positions <- "absolute"; y2$length <- 2500L
+  expect_equal(ll, c(as.numeric(logLik(y1, list(x1))), as.numeric(logLik(y2, list(x2)))))
+  expect_equal(b4$loglik, sum(ll))
+  expect_error(logLik(b4, list(x2)), "same order")
+  expect_error(fs(model.size = 2000), "at least")
+  expect_error(fs(model.size = c(3000, 2000, 1000)), "one integer")
+  expect_error(fs(model.size = 3000, positions = "relative"), "either")
+})
+
+test_that("fit.method = 'mean': mean of the coefficients of the fits of the sequences", {
+  for (cfg in list(list(method = "bspline"), list(method = "global"),
+                   list(method = "bspline", lambda = 10), list(method = "softmax", lambda = 1))) {
+    f <- function(sq, ...) do.call(fitsdmm, c(list(sq, 1, E, N = 2, init.estim = "freq"),
+                                               cfg, list(...)))
+    m <- f(list(x1, x2), fit.method = "mean")
+    expect_equal(m$fit.method, "mean")
+    expect_equal(m$positions, "relative")
+    f1 <- f(list(x1)); f2 <- f(list(x2))
+    expect_equal(m$coef, (f1$coef + f2$coef) / 2)
+    expect_equal(m$loglik, as.numeric(logLik(m, list(x1, x2))))
+    # mean with a common size (absolute positions)
+    ma <- f(list(x1, x2), fit.method = "mean", model.size = 3000)
+    g1 <- f(list(x1), model.size = 3000); g2 <- f(list(x2), model.size = 3000)
+    expect_equal(ma$coef, (g1$coef + g2$coef) / 2)
+  }
+  # one sequence: mean = sum
+  expect_equal(fitsdmm(list(x1), 1, E, N = 2, fit.method = "mean")$coef,
+               fitsdmm(list(x1), 1, E, N = 2)$coef)
+})
+
+test_that("cross-validation and bootstrap with fit.method and model.size", {
+  expect_no_error(cvsdmm(list(x1, x2), 1, E, K = 3, N = 2, fit.method = "mean"))
+  expect_no_error(cvsdmm(list(x1, x2), 1, E, K = 3, N = 2, model.size = c(4000, 2500)))
+  b4 <- fitsdmm(list(x1, x2), 1, E, N = 2, model.size = c(4000, 2500))
+  expect_no_error(bootsdmm(b4, B = 2, seed = 1))
+  mm <- fitsdmm(list(x1, x2), 1, E, N = 2, fit.method = "mean")
+  expect_no_error(bootsdmm(mm, B = 2, seed = 1))
+})

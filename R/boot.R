@@ -55,7 +55,10 @@ bootsdmm <- function(x, B = 100, type = c("states", "stationary", "transitions")
             lambda = x$lambda, pen.order = x$pen.order,
             nar = if (is.null(x$nar)) 10 else x$nar,
             update = if (is.null(x$update)) "two-sided" else x$update,
-            positions = if (is.null(x$positions)) "absolute" else x$positions)
+            fit.method = if (is.null(x$fit.method)) "sum" else x$fit.method,
+            positions = if (identical(x$positions, "given")) NULL
+                        else if (is.null(x$positions)) "absolute" else x$positions,
+            model.size = if (identical(x$positions, "given")) x$model.sizes)
   }
   quantity <- function(m) {
     switch(type,
@@ -66,7 +69,13 @@ bootsdmm <- function(x, B = 100, type = c("states", "stationary", "transitions")
   est <- quantity(x)
   reps <- array(NA_real_, c(B, dim(est)))
   for (b in seq_len(B)) {
-    seqs <- lapply(lens, function(L) simulate(x, sequence_size = L))
+    seqs <- if (identical(x$positions, "given")) {
+      ## each sequence: the beginning of a chain of size n_h
+      lapply(seq_along(lens), function(h) {
+        y <- x; y$length <- x$model.sizes[h]; y$positions <- "absolute"
+        simulate(y, sequence_size = lens[h])
+      })
+    } else lapply(lens, function(L) simulate(x, sequence_size = L))
     fb <- refit(seqs)
     if (type == "transitions") reps[b, , , ] <- quantity(fb) else reps[b, , ] <- quantity(fb)
   }

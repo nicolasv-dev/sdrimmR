@@ -192,7 +192,10 @@ With several sequences, positions are normalized by default by the length of the
 (`positions = "absolute"`), as in `drimmR`. With `positions = "relative"`, each sequence is
 normalized by its own length: the model then describes a common drift from the beginning to the
 end of sequences of different lengths (genes, UTRs, replichores, ...). A relative model can
-simulate sequences of any length.
+simulate sequences of any length. More generally, `model.size` gives the size of the chain of
+which each sequence is the beginning (one common size, or one size per sequence), and
+`fit.method = "mean"` fits each sequence alone and averages the estimators instead of summing
+the criteria (`fit.method = "sum"`, default), as in `drimmR` and `gdrimmR`.
 
 ```{r relative}
 seqs <- list(lambda[1:20001], lambda[20002:30001], lambda[30002:48502])
@@ -201,6 +204,10 @@ r <- fitsdmm(seqs, 1, E, N = 4, positions = "relative")
 r$positions
 getTransitionMatrix(r, r$length / 2)     # middle of every sequence
 length(simulate(r, sequence_size = 5000, seed = 1))
+r_mean <- fitsdmm(seqs, 1, E, N = 4, fit.method = "mean")   # mean of the three fits
+r_b4 <- fitsdmm(seqs, 1, E, N = 4, model.size = c(30000, 15000, 25000))
+r_b4$model.sizes
+c(sum = logLik(r), mean = logLik(r_mean), sizes = logLik(r_b4))
 ```
 
 # Interface with DRIMM

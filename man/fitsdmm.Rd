@@ -18,9 +18,11 @@ fitsdmm(
   nar = 10,
   update = c("two-sided", "one-sided"),
   init.estim = "stationary",
-  positions = c("absolute", "relative"),
+  positions = NULL,
   subset = NULL,
-  control = list()
+  control = list(),
+  fit.method = c("sum", "mean"),
+  model.size = NULL
 )
 }
 \arguments{
@@ -63,8 +65,10 @@ first \eqn{k}-words of the sequences; a Dirac mass for a single sequence), \code
 letters), \code{"unif"} or a probability vector of length \eqn{|E|^k} (words in the order of
 \code{states}, last letter varying fastest).}
 
-\item{positions}{\code{"absolute"} (default) or \code{"relative"}: normalization of the
-positions of several sequences of different lengths (see Details).}
+\item{positions}{\code{"absolute"} (default for \code{fit.method = "sum"}) or
+\code{"relative"} (default for \code{fit.method = "mean"}): normalization of the
+positions of several sequences of different lengths. Ignored if \code{model.size} is
+given; see Details.}
 
 \item{subset}{Optional logical vector, one value per transition (transitions \eqn{X_{t-k}
 \cdots X_{t-1} \to X_t}, \eqn{t = k, \ldots, n}, of the sequences in turn): only the
@@ -72,6 +76,14 @@ transitions with \code{TRUE} are used for the estimation (used by \code{\link{cv
 
 \item{control}{List: \code{maxit} (default 1000) and \code{tol} (default 1e-9) for
 the iterative algorithms.}
+
+\item{fit.method}{For several sequences, \code{"sum"} (default, criteria summed over the
+sequences) or \code{"mean"} (mean of the estimators of the sequences); see Details.}
+
+\item{model.size}{Size(s) of the drifting Markov chain(s) of which the sequences are the
+beginning: one integer \eqn{n} common to all the sequences (at least the length of the
+longest one minus one) or one integer \eqn{n_h} per sequence (at least its length minus
+one). Give either \code{positions} or \code{model.size}; see Details.}
 }
 \value{
 An object of class \code{sdmm}: a list with components \code{states},
@@ -83,7 +95,8 @@ An object of class \code{sdmm}: a list with components \code{states},
   in \code{drimmR}), \code{init.estim}, \code{rcond}
   (reciprocal condition numbers of the linear systems), \code{criterion}
   (least squares criterion along the iterations, \code{"hermite"}), \code{positions}
-  and \code{seqlengths} (lengths of the sequences), \code{rss} (least squares criterion: residual
+  (\code{"absolute"}, \code{"relative"} or \code{"given"}), \code{model.sizes} (sizes
+  \eqn{n_h}), \code{fit.method} and \code{seqlengths} (lengths of the sequences), \code{rss} (least squares criterion: residual
   sum of squares of the indicators of the observed states), \code{ntrans} (number of
   transitions) and \code{gcv} (generalized cross-validation, see \code{\link{selectsdmm}}).
 }
@@ -147,14 +160,38 @@ For the least squares estimators (identity link), negative entries of the
 estimated \eqn{\Pi_{t/n}} are set to zero and the rows renormalized when the
 transition matrices are used (as in DRIMM); see \code{\link{getTransitionMatrix}}.
 
-With \code{positions = "absolute"} (default), positions are normalized by \eqn{n} =
-(length of the longest sequence) - 1, as in \code{drimmR}: position \eqn{t} has the same
-meaning in all the sequences. With \code{positions = "relative"}, position \eqn{t} of a
-sequence of length \eqn{n_i + 1} is normalized by its own length, \eqn{x = t / n_i}: the
-drift is then described on a common relative scale (beginning, middle, end) for sequences
-of different lengths, such as genes, UTRs or the two replichores of a bacterial
-chromosome. For several sequences, the criteria are summed over the sequences
-(DRIMM option \code{-ss}).
+Several sequences (same conventions as \code{drimmR::fitdmm} and \code{gdrimmR::fitgdmm}).
+The sequence \eqn{h}, \eqn{X_0, \ldots, X_{m_h}}, is the beginning (or the whole) of a
+drifting Markov chain of size \eqn{n_h \geq m_h}, and the transition into \eqn{X_t} has
+the position \eqn{x = t / n_h}; the positions are real numbers of \eqn{[0, 1]}, they need
+not coincide between sequences. The sizes \eqn{n_h} cover the four settings of Barbu and
+Vergne (2019):
+\describe{
+  \item{(b1) complete sequences of chains of the same size:}{all the options coincide.}
+  \item{(b2) incomplete sequences of chains of the same size \eqn{n}:}{absolute positions.
+    \code{positions = "absolute"} (default of \code{fit.method = "sum"}) takes for \eqn{n} the
+    length of the longest sequence minus one, as in \code{drimmR}: position \eqn{t} has the
+    same meaning in all the sequences, and a sequence shorter than the longest one only
+    informs the beginning of the drift. \code{model.size = n} gives a larger common size.}
+  \item{(b3) complete sequences of chains of different sizes:}{relative positions
+    \eqn{x = t / m_h}, \code{positions = "relative"} (default of \code{fit.method = "mean"}):
+    the drift is described on a common relative scale (beginning, middle, end) for sequences
+    of different lengths, such as genes, UTRs or the two replichores of a bacterial
+    chromosome.}
+  \item{(b4) incomplete sequences of chains of different, known sizes:}{\code{model.size =
+    c(n_1, ..., n_H)}.}
+}
+In each setting, the sequences are combined by \code{fit.method}: \code{"sum"} (default)
+sums the criteria over the sequences (DRIMM option \code{-ss}); \code{"mean"} fits each
+sequence alone (with its size \eqn{n_h}) and averages the coefficients of the splines
+(DRIMM option \code{-sm}): mean of the transition matrices for the identity link, mean on
+the logit scale for \code{"softmax"}; each sequence must then be long enough to be fitted
+alone, and \code{npar} is the mean of the numbers of parameters of the fits. For instance,
+\code{fit.method = "sum", positions = "relative"} estimates the model of the setting (b3)
+from all the sequences at once. The fitted model has the length \eqn{n = \max_h n_h};
+\code{logLik()}, \code{cvsdmm()} and \code{bootsdmm()} use the size \eqn{n_h} of each
+sequence (with one size per sequence, \code{logLik()} needs the sequences used for the fit,
+in the same order).
 }
 \examples{
 data(lambda)
@@ -169,6 +206,18 @@ m3
 m4 <- fitsdmm(list(lambda[1:8001], lambda[20001:24001]), 1, c("a", "c", "g", "t"),
               N = 2, positions = "relative")
 m4$seqlengths
+## settings (b1) to (b4) for two sequences of lengths 3001 and 2001 (see Details)
+x1 <- lambda[1:3001]; x2 <- lambda[5001:7001]
+E <- c("a", "c", "g", "t")
+m_abs  <- fitsdmm(list(x1, x2), 1, E, N = 2)                         # (b2) n = 3000
+m_rel  <- fitsdmm(list(x1, x2), 1, E, N = 2, positions = "relative") # (b3)
+m_mean <- fitsdmm(list(x1, x2), 1, E, N = 2, fit.method = "mean")   # (b3), mean
+m_big  <- fitsdmm(list(x1, x2), 1, E, N = 2, model.size = 6000)     # (b2) n = 6000
+m_b4   <- fitsdmm(list(x1, x2), 1, E, N = 2, model.size = c(4000, 2500))  # (b4)
+m_b4$model.sizes
+sapply(list(absolute = m_abs, relative = m_rel, mean = m_mean, n6000 = m_big, b4 = m_b4),
+       function(m) getTransitionMatrix(m, pos = 0)["a", "a"])
+logLik(m_b4, list(x1, x2))
 }
 \references{
 \insertRef{Ver08}{sdrimmR}

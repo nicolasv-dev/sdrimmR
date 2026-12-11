@@ -318,15 +318,13 @@ nobs.sdmm <- function(object, ...) object$nobs
 
 ## Log-likelihood of each sequence (initial k-word included)
 .loglik_sequences <- function(x, sequences) {
-  vapply(sequences, function(sq) {
+  sizes <- .eval_sizes(x, sequences)
+  vapply(seq_along(sequences), function(h) {
+    sq <- sequences[[h]]
     dat <- .prepare_data(list(sq), x$states, x$order)
     if (is.null(dat)) return(0)
-    if (identical(x$positions, "relative")) {
-      P <- .trans_rows(x, dat$t / max(length(sq) - 1L, 1L), dat$ctx)
-    } else {
-      if (max(dat$t) > x$length) stop("Sequence longer than the model (n + 1)")
-      P <- .trans_rows(x, dat$t / x$length, dat$ctx)
-    }
+    ## position t / n_h, n_h = size of the chain of the sequence
+    P <- .trans_rows(x, dat$t / sizes[h], dat$ctx)
     pt <- P[cbind(seq_len(nrow(dat)), dat$y)]
     if (any(pt <= 0)) -Inf else sum(log(pt)) + .init_loglik(x, list(sq))
   }, numeric(1))

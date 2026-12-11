@@ -1,5 +1,17 @@
 # sdrimmR 0.2.0
 
+* New arguments `fit.method` and `model.size` of `fitsdmm()`, as in `drimmR::fitdmm()` and
+  `gdrimmR::fitgdmm()`: the transition into `X_t` of the sequence `h` has the position
+  `t / n_h`, with `n_h` given by `positions` (`"absolute"`: length of the longest sequence
+  minus one; `"relative"`: length of the sequence minus one) or by `model.size` (one size
+  common to all the sequences, possibly larger than the longest one, or one size per
+  sequence: beginnings of chains of known sizes). The sequences are combined by
+  `fit.method = "sum"` (default, criteria summed, DRIMM option `-ss`) or `"mean"` (mean of the
+  spline coefficients of the fits of the sequences, DRIMM option `-sm`). The default of
+  `positions` is now `NULL` (`"absolute"` for `"sum"`, `"relative"` for `"mean"`): unchanged
+  results with the default `"sum"`. New components `model.sizes` and `fit.method`;
+  `positions` can be `"given"`; `logLik()`, `cvsdmm()` and `bootsdmm()` use the sizes `n_h`.
+
 * `fitsdmm(positions = "relative")`: positions normalized by the length of each sequence, to
   describe a common drift (beginning, middle, end) of sequences of different lengths; the
   log-likelihood (`logLik()`), the simulation (any length) and the bootstrap follow.

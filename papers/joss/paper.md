@@ -39,7 +39,7 @@ P-spline least squares [@Eilers:1996], maximum likelihood with stochastic coeffi
 algorithm [@Dempster:1977], and penalized maximum likelihood with a multinomial logistic link. The
 package also selects the number of segments and the penalty (`selectsdmm()`), simulates sequences,
 computes parametric bootstrap confidence bands (`bootsdmm()`), handles sets of sequences of
-different lengths on a common relative scale, and reads the models of the C++ program DRIMM
+different lengths (absolute or relative positions, or given sizes of the chains; criteria summed or estimators averaged, as in `drimmR`), and reads the models of the C++ program DRIMM
 [@DRIMM] and of its web interface WebDRIMM [@WebDRIMM].
 
 # Statement of need
