@@ -37,7 +37,8 @@ estimators: least squares in closed form in a B-spline basis or with Lagrange mu
 squares by block updates along the segments for cubic splines with a continuous first derivative,
 P-spline least squares [@Eilers:1996], maximum likelihood with stochastic coefficients by an EM
 algorithm [@Dempster:1977], and penalized maximum likelihood with a multinomial logistic link. The
-package also selects the number of segments and the penalty (`selectsdmm()`), simulates sequences,
+package also selects the number of segments and the penalty (`selectsdmm()`, by AIC, BIC or
+generalized cross-validation), compares models by blocked cross-validation (`cvsdmm()`), simulates sequences,
 computes parametric bootstrap confidence bands (`bootsdmm()`), handles sets of sequences of
 different lengths (absolute or relative positions, or given sizes of the chains; criteria summed or estimators averaged, as in `drimmR`), and reads the models of the C++ program DRIMM
 [@DRIMM] and of its web interface WebDRIMM [@WebDRIMM].
@@ -50,7 +51,8 @@ with few parameters, but polynomials are global: a local change of composition r
 degree. Spline DMMs follow local peaks and abrupt changes of composition with a moderate number of
 parameters, while keeping the interpretation of DMMs: at each position, the transition matrix is a
 mixture of a few transition matrices. `sdrimmR` makes these models usable on real data: the
-estimators take a few seconds for a bacterial genome of 4.6 million bases, the maximum likelihood
+estimators take a few seconds for a bacterial genome of 4.6 million bases (the B-splines are evaluated locally and the linear systems are banded, so that
+thousands of segments can be used), the maximum likelihood
 estimators guarantee stochastic transition matrices, and the selection and bootstrap tools give a
 complete analysis. It is intended for researchers who analyse heterogeneous sequences: genomes in
 the first place, but also other categorical sequences whose dynamics change along the sequence.
