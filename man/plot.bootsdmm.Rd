@@ -2,7 +2,7 @@
 % Please edit documentation in R/boot.R
 \name{plot.bootsdmm}
 \alias{plot.bootsdmm}
-\title{Plot parametric bootstrap bands}
+\title{Plot Parametric Bootstrap Bands}
 \usage{
 \method{plot}{bootsdmm}(x, context = NULL, col = "firebrick", ...)
 }

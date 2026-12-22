@@ -3,7 +3,7 @@
 \name{fdmm}
 \alias{fdmm}
 \alias{print.fdmm}
-\title{Drifting Markov model given by a function}
+\title{Drifting Markov Model Given by a Function}
 \usage{
 fdmm(states, order, length, Pi, init = NULL)
 
@@ -41,8 +41,8 @@ Pi <- function(x) {
 }
 truth <- fdmm(E, 1, 20000, Pi)
 x <- simulate(truth, seed = 1)
-fit <- fitsdmm(x, 1, E, N = 4, method = "bspline")
-pidistance(fit, truth)$mean
+fit <- fit_sdmm(x, 1, E, N = 4, method = "bspline")
+pi_distance(fit, truth)$mean
 }
 \author{
 Nicolas Vergne

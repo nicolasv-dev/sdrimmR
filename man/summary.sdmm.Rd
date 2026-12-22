@@ -2,7 +2,7 @@
 % Please edit documentation in R/methods.R
 \name{summary.sdmm}
 \alias{summary.sdmm}
-\title{Summary of a spline drifting Markov model}
+\title{Summary of a Spline Drifting Markov Model}
 \usage{
 \method{summary}{sdmm}(object, ...)
 }
@@ -16,10 +16,11 @@ A list with the log-likelihood, the number of parameters, AIC, BIC and
   numerical diagnostics.
 }
 \description{
-Summary of a spline drifting Markov model
+Log-likelihood, number of parameters, information criteria (AIC, BIC, GCV) and
+  numerical diagnostics of a fitted spline drifting Markov model.
 }
 \examples{
 data(lambda)
-m <- fitsdmm(lambda[1:10001], 1, c("a", "c", "g", "t"), N = 4)
+m <- fit_sdmm(lambda[1:10001], 1, c("a", "c", "g", "t"), N = 4)
 summary(m)
 }

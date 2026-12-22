@@ -2,7 +2,7 @@
 % Please edit documentation in R/model.R
 \name{sdmm}
 \alias{sdmm}
-\title{Spline drifting Markov model with given parameters}
+\title{Spline Drifting Markov Model with Given Parameters}
 \usage{
 sdmm(
   states,
@@ -49,7 +49,7 @@ Creates an object of class \code{sdmm} from its B-spline coefficient
 The model is \eqn{\Pi_{t/n} = \sum_{j=1}^{p} B_j(t/n) \Theta_j} (identity link)
   or \eqn{\Pi_{t/n}(u, \cdot) = \mathrm{softmax}(\sum_j B_j(t/n) \Theta_j(u, \cdot))}
   (softmax link), where \eqn{B_1, \ldots, B_p} is the B-spline basis of
-  \code{\link{splineBasis}}. With the identity link and stochastic matrices
+  \code{\link{spline_basis}}. With the identity link and stochastic matrices
   \eqn{\Theta_j}, \eqn{\Pi_{t/n}} is stochastic for all \eqn{t}.
 }
 \examples{
@@ -57,7 +57,7 @@ E <- c("a", "c", "g", "t")
 P1 <- matrix(0.25, 4, 4)
 P2 <- matrix(c(.7, .1, .1, .1), 4, 4, byrow = TRUE)
 m <- sdmm(E, 1, coef = list(P1, P2, P1, P2, P1), length = 10000, N = 2, degree = 3)
-getTransitionMatrix(m, 2500)
+transition_matrix(m, 2500)
 x <- simulate(m, seed = 1)
 }
 \author{

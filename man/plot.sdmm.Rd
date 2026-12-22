@@ -3,7 +3,7 @@
 \name{plot.sdmm}
 \alias{plot.sdmm}
 \alias{plot.fdmm}
-\title{Plot a drifting Markov model}
+\title{Plot a Drifting Markov Model}
 \usage{
 \method{plot}{sdmm}(
   x,
@@ -54,7 +54,7 @@ frequencies of \code{type = "states"}).}
 \item{contexts}{Indices of the contexts (\code{type = "transitions"}; default: all, at
 most 4).}
 
-\item{init}{Law of the first \eqn{k}-word for \code{\link{stateProbabilities}}.}
+\item{init}{Law of the first \eqn{k}-word for \code{\link{state_probabilities}}.}
 
 \item{raw}{Plot the raw spline (possibly negative values) of least squares fits
 (\code{type = "transitions"}).}
@@ -74,13 +74,13 @@ Invisibly, the plotted probabilities of \code{x}.
 Two kinds of plots, with one panel per state:
 \describe{
   \item{\code{type = "states"} (default):}{for each state \eqn{v}, the marginal
-    probability \eqn{P(X_t = v)} along the sequence (see \code{\link{stateProbabilities}}),
+    probability \eqn{P(X_t = v)} along the sequence (see \code{\link{state_probabilities}}),
     compared with the frequencies of \eqn{v} in sliding windows of an observed sequence
     (grey), as in package \pkg{gdrimmR};}
   \item{\code{type = "transitions"}:}{for each context \eqn{u} (rows) and each state
     \eqn{v} (columns), the transition probability \eqn{t \mapsto \Pi_{t/n}(u, v)},
     compared with the local transition frequencies (grey points, see
-    \code{\link{localFrequencies}}).}
+    \code{\link{local_frequencies}}).}
 }
 A reference model (e.g. the true model, dashed) and other fitted models (\code{compare})
 can be added. Vertical dotted lines indicate the knots.
@@ -88,8 +88,8 @@ can be added. Vertical dotted lines indicate the knots.
 \examples{
 data(lambda)
 x <- lambda[1:10001]
-m <- fitsdmm(x, 1, c("a", "c", "g", "t"), N = 10, method = "softmax", lambda = 10)
-p <- fitsdmm(x, 1, c("a", "c", "g", "t"), N = 1, degree = 3, method = "global")
+m <- fit_sdmm(x, 1, c("a", "c", "g", "t"), N = 10, method = "softmax", lambda = 10)
+p <- fit_sdmm(x, 1, c("a", "c", "g", "t"), N = 1, degree = 3, method = "global")
 plot(m, sequences = x, window = 1000, compare = list("polynomial DMM, d = 3" = p))
 plot(m, type = "transitions", sequences = x, window = 2000, contexts = 1)
 }

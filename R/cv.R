@@ -1,7 +1,7 @@
 ## Cross-validation
 ## =====================================================================
 
-#' Blocked cross-validation of a spline drifting Markov model
+#' Blocked Cross-Validation of a Spline Drifting Markov Model
 #'
 #' @description Out-of-sample predictive scores of a model specification, computed by
 #'   \eqn{K}-fold cross-validation with interleaved blocks of positions: the positions are cut
@@ -22,7 +22,7 @@
 #' @param K Number of folds.
 #' @param blocklength Number of consecutive transitions of a block (default: the total number of
 #'   transitions divided by \eqn{20 K}, i.e., 20 blocks per fold).
-#' @param ... Arguments passed to \code{\link{fitsdmm}} (\code{N}, \code{degree}, \code{method},
+#' @param ... Arguments passed to \code{\link{fit_sdmm}} (\code{N}, \code{degree}, \code{method},
 #'   \code{lambda}, \code{positions}, ...).
 #' @return A list of class \code{cvsdmm}: \code{logscore} (sum of the logarithmic scores, i.e.,
 #'   out-of-sample log-likelihood of the transitions), \code{brier} (mean quadratic score per
@@ -30,23 +30,28 @@
 #'   \eqn{\sqrt{brier / |E|}}), \code{by.fold} (data frame), \code{K}, \code{blocklength} and \code{fold}
 #'   (fold of each transition).
 #' @author Nicolas Vergne
-#' @seealso \code{\link{fitsdmm}}, \code{\link{selectsdmm}}
+#' @seealso \code{\link{fit_sdmm}}, \code{\link{select_sdmm}}
 #' @export
 #' @examples
 #' data(lambda)
 #' E <- c("a", "c", "g", "t")
 #' x <- lambda[1:10001]
-#' cv1 <- cvsdmm(x, 1, E, K = 5, N = 1, degree = 3)     # polynomial DMM
-#' cv4 <- cvsdmm(x, 1, E, K = 5, N = 4)                 # cubic spline DMM
+#' cv1 <- cv_sdmm(x, 1, E, K = 5, N = 1, degree = 3)     # polynomial DMM
+#' cv4 <- cv_sdmm(x, 1, E, K = 5, N = 4)                 # cubic spline DMM
 #' rbind(polynomial = unlist(cv1[c("logscore", "brier")]),
 #'       spline = unlist(cv4[c("logscore", "brier")]))
-cvsdmm <- function(sequences, order, states, K = 10, blocklength = NULL, ...) {
+cv_sdmm <- function(sequences, order, states, K = 10, blocklength = NULL, ...) {
   .check_states(states)
   sequences <- .check_sequences(sequences, states)
   if (!.is_valid_integer(K) || K < 2) stop("'K' must be an integer >= 2")
   dat <- .prepare_data(sequences, states, order)
   if (is.null(dat) || nrow(dat) == 0) stop("No transition observed")
   if (is.null(blocklength)) blocklength <- max(1L, floor(nrow(dat) / (20 * K)))
+  if (!.is_valid_integer(blocklength) || blocklength < 1)
+    stop("'blocklength' must be a positive integer")
+  if (K * blocklength > nrow(dat))
+    stop("K * blocklength (", K * blocklength, ") must not exceed the number of transitions (",
+         nrow(dat), ")")
   ## blocks of consecutive transitions within each sequence, interleaved over the folds
   idx <- stats::ave(seq_len(nrow(dat)), dat$seq, FUN = seq_along) - 1L
   blk <- cumsum(c(TRUE, diff(idx %/% blocklength) != 0 | diff(dat$seq) != 0))
@@ -56,7 +61,7 @@ cvsdmm <- function(sequences, order, states, K = 10, blocklength = NULL, ...) {
   by <- data.frame(fold = seq_len(K), ntrans = 0L, logscore = NA_real_, brier = NA_real_)
   for (f in seq_len(K)) {
     test <- fold == f
-    m <- fitsdmm(sequences, order, states, subset = !test, ...)
+    m <- fit_sdmm(sequences, order, states, subset = !test, ...)
     d <- dat[test, , drop = FALSE]
     xx <- .normalized_positions(d, if (is.null(m$model.sizes)) .eval_sizes(m, sequences)
                                    else m$model.sizes)
@@ -73,7 +78,7 @@ cvsdmm <- function(sequences, order, states, K = 10, blocklength = NULL, ...) {
             class = "cvsdmm")
 }
 
-#' @rdname cvsdmm
+#' @rdname cv_sdmm
 #' @param x An object of class \code{cvsdmm}.
 #' @export
 print.cvsdmm <- function(x, ...) {

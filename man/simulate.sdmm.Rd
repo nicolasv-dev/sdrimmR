@@ -3,7 +3,7 @@
 \name{simulate.sdmm}
 \alias{simulate.sdmm}
 \alias{simulate.fdmm}
-\title{Simulate sequences from a drifting Markov model}
+\title{Simulate Sequences from a Drifting Markov Model}
 \usage{
 \method{simulate}{sdmm}(object, nsim = 1, seed = NULL, sequence_size = NULL, ...)
 
@@ -28,11 +28,13 @@ fitted with \code{positions = "relative"}, any length can be simulated: the whol
 A character vector (\code{nsim = 1}) or a list of character vectors.
 }
 \description{
-Simulate sequences from a drifting Markov model
+Method of the generic function \code{simulate} of \pkg{stats}: simulates
+  sequences \eqn{X_0, \ldots, X_m} of the model, the first \eqn{k}-word from the initial
+  law, then each state from the row of \eqn{\Pi_{t/n}} of its context.
 }
 \examples{
 data(lambda)
-m <- fitsdmm(lambda[1:5001], 1, c("a", "c", "g", "t"), N = 2, method = "em")
+m <- fit_sdmm(lambda[1:5001], 1, c("a", "c", "g", "t"), N = 2, method = "em")
 x <- simulate(m, seed = 1)
 table(x)
 }

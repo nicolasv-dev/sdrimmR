@@ -1,7 +1,7 @@
 ## Model selection
 ## =====================================================================
 
-#' Selection of the number of segments and of the penalty
+#' Selection of the Number of Segments and of the Penalty
 #'
 #' @description Fits spline DMMs for a grid of numbers of segments \code{N} and of
 #'   penalties \code{lambda} (and possibly of degrees) and returns the log-likelihood, number of parameters,
@@ -14,11 +14,11 @@
 #' @param degree Vector of degrees.
 #' @param lambda Vector of penalties (methods \code{"bspline"} and \code{"softmax"}).
 #' @param criterion \code{"BIC"} (default), \code{"AIC"} or \code{"GCV"} (generalized
-#'   cross-validation of the least squares criterion, \eqn{GCV = (RSS/N) / (1 - p / (N(s-1)))^2},
-#'   with \eqn{RSS} the residual sum of squares, \eqn{N} the number of transitions and \eqn{p} the
+#'   cross-validation of the least squares criterion, \eqn{GCV = (RSS/M) / (1 - p / (M(s-1)))^2},
+#'   with \eqn{RSS} the residual sum of squares, \eqn{M} the number of transitions, \eqn{s = |E|} and \eqn{p} the
 #'   (effective) number of parameters; the natural criterion for the least squares estimators,
 #'   which do not maximize the likelihood), used to choose the best model.
-#' @param ... Further arguments passed to \code{\link{fitsdmm}} (\code{smoothness},
+#' @param ... Further arguments passed to \code{\link{fit_sdmm}} (\code{smoothness},
 #'   \code{method}, ...).
 #'   With \code{N = 1} and a vector of degrees, the polynomial DMM of \code{drimmR} is
 #'   selected.
@@ -28,17 +28,24 @@
 #' @export
 #' @examples
 #' data(lambda)
-#' sel <- selectsdmm(lambda[1:20001], 1, c("a", "c", "g", "t"), N = 1:4)
+#' sel <- select_sdmm(lambda[1:20001], 1, c("a", "c", "g", "t"), N = 1:4)
 #' sel$table
-selectsdmm <- function(sequences, order, states, N = 1:8, degree = 3, lambda = 0,
+select_sdmm <- function(sequences, order, states, N = 1:8, degree = 3, lambda = 0,
                        criterion = c("BIC", "AIC", "GCV"), ...) {
   criterion <- match.arg(criterion)
+  if (!is.numeric(N) || length(N) == 0 || any(!is.finite(N)) || any(N < 1 | N != round(N)))
+    stop("'N' must be a vector of positive integers")
+  if (!is.numeric(degree) || length(degree) == 0 || any(!is.finite(degree)) ||
+      any(degree < 0 | degree != round(degree)))
+    stop("'degree' must be a vector of non-negative integers")
+  if (!is.numeric(lambda) || length(lambda) == 0 || any(!is.finite(lambda)) || any(lambda < 0))
+    stop("'lambda' must be a vector of finite numbers >= 0")
   grid <- expand.grid(N = N, degree = degree, lambda = lambda)
   fits <- vector("list", nrow(grid))
   tab <- data.frame(grid, loglik = NA_real_, npar = NA_real_, AIC = NA_real_, BIC = NA_real_,
                     GCV = NA_real_)
   for (i in seq_len(nrow(grid))) {
-    f <- fitsdmm(sequences, order, states, N = grid$N[i], degree = grid$degree[i],
+    f <- fit_sdmm(sequences, order, states, N = grid$N[i], degree = grid$degree[i],
                  lambda = grid$lambda[i], ...)
     fits[[i]] <- f
     tab$loglik[i] <- f$loglik

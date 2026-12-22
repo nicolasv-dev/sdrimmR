@@ -5,7 +5,7 @@ x1 <- lambda[1:3001]       # m_1 = 3000
 x2 <- lambda[5001:7001]    # m_2 = 2000
 
 test_that("model.size: common size or one size per sequence", {
-  fs <- function(...) fitsdmm(list(x1, x2), 1, E, N = 2, init.estim = "freq", ...)
+  fs <- function(...) fit_sdmm(list(x1, x2), 1, E, N = 2, init.estim = "freq", ...)
   a <- fs()
   expect_equal(a$positions, "absolute")
   expect_equal(a$model.sizes, c(3000L, 3000L))
@@ -33,7 +33,7 @@ test_that("model.size: common size or one size per sequence", {
 test_that("fit.method = 'mean': mean of the coefficients of the fits of the sequences", {
   for (cfg in list(list(method = "bspline"), list(method = "global"),
                    list(method = "bspline", lambda = 10), list(method = "softmax", lambda = 1))) {
-    f <- function(sq, ...) do.call(fitsdmm, c(list(sq, 1, E, N = 2, init.estim = "freq"),
+    f <- function(sq, ...) do.call(fit_sdmm, c(list(sq, 1, E, N = 2, init.estim = "freq"),
                                                cfg, list(...)))
     m <- f(list(x1, x2), fit.method = "mean")
     expect_equal(m$fit.method, "mean")
@@ -47,15 +47,15 @@ test_that("fit.method = 'mean': mean of the coefficients of the fits of the sequ
     expect_equal(ma$coef, (g1$coef + g2$coef) / 2)
   }
   # one sequence: mean = sum
-  expect_equal(fitsdmm(list(x1), 1, E, N = 2, fit.method = "mean")$coef,
-               fitsdmm(list(x1), 1, E, N = 2)$coef)
+  expect_equal(fit_sdmm(list(x1), 1, E, N = 2, fit.method = "mean")$coef,
+               fit_sdmm(list(x1), 1, E, N = 2)$coef)
 })
 
 test_that("cross-validation and bootstrap with fit.method and model.size", {
-  expect_no_error(cvsdmm(list(x1, x2), 1, E, K = 3, N = 2, fit.method = "mean"))
-  expect_no_error(cvsdmm(list(x1, x2), 1, E, K = 3, N = 2, model.size = c(4000, 2500)))
-  b4 <- fitsdmm(list(x1, x2), 1, E, N = 2, model.size = c(4000, 2500))
-  expect_no_error(bootsdmm(b4, B = 2, seed = 1))
-  mm <- fitsdmm(list(x1, x2), 1, E, N = 2, fit.method = "mean")
-  expect_no_error(bootsdmm(mm, B = 2, seed = 1))
+  expect_no_error(cv_sdmm(list(x1, x2), 1, E, K = 3, N = 2, fit.method = "mean"))
+  expect_no_error(cv_sdmm(list(x1, x2), 1, E, K = 3, N = 2, model.size = c(4000, 2500)))
+  b4 <- fit_sdmm(list(x1, x2), 1, E, N = 2, model.size = c(4000, 2500))
+  expect_no_error(boot_sdmm(b4, B = 2, seed = 1))
+  mm <- fit_sdmm(list(x1, x2), 1, E, N = 2, fit.method = "mean")
+  expect_no_error(boot_sdmm(mm, B = 2, seed = 1))
 })

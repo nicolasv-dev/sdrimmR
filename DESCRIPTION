@@ -1,7 +1,7 @@
 Type: Package
 Package: sdrimmR
 Title: Drifting Markov Models with Polynomial Splines
-Version: 0.2.0
+Version: 0.3.0
 Authors@R: person(given = "Nicolas",
                   family = "Vergne",
                   role = c("aut", "cre"),
@@ -19,8 +19,8 @@ Description: Estimation, simulation and comparison of drifting Markov models
     (EM algorithm) and penalized maximum likelihood with a multinomial
     logistic link. Model selection, simulation, parametric bootstrap
     confidence bands, log-likelihood, information criteria, stationary and
-    marginal laws, relative positions for sequences of different lengths, and
-    an interface with the C++ software DRIMM are also available. Polynomial
+    marginal laws and relative positions for sequences of different lengths
+    are also available. Polynomial
     drifting Markov models are described in
     Vergne, N. (2008) <doi:10.2202/1544-6115.1326>.
 License: GPL-3

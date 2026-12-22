@@ -2,7 +2,7 @@
 ## =====================================================================
 
 .is_valid_integer <- function(num) {
-  is.numeric(num) && length(num) == 1L && !is.na(num) && num == round(num)
+  is.numeric(num) && length(num) == 1L && is.finite(num) && num == round(num)
 }
 
 ## All words of length k over 'states', last letter varying fastest
@@ -18,6 +18,8 @@
   if (is.matrix(sequences) || is.array(sequences) && length(dim(sequences)) > 1)
     stop("The parameter 'sequences' should be a character vector or a list of character vectors")
   if (is.character(sequences)) sequences <- list(sequences)
+  if (is.list(sequences) && length(sequences) == 0)
+    stop("The parameter 'sequences' should be a character vector or a list of character vectors")
   if (!is.list(sequences) || !all(vapply(sequences, is.character, logical(1))))
     stop("The parameter 'sequences' should be a character vector or a list of character vectors")
   unknown <- setdiff(unique(unlist(sequences)), states)
@@ -96,7 +98,7 @@
     init <- init.estim
   } else {
     init.estim <- match.arg(init.estim, c("mle", "freq", "prod", "stationary", "unif"))
-    if (init.estim == "stationary") return(NULL)   # computed in fitsdmm() once the model is fitted
+    if (init.estim == "stationary") return(NULL)   # computed in fit_sdmm() once the model is fitted
     codes <- lapply(sequences, function(x) match(x, states) - 1L)
     if (init.estim == "mle") {
       first <- vapply(codes, function(x) .context_index(x, order, order, s), integer(1))

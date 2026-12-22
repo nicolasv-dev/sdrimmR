@@ -1,7 +1,7 @@
 ## Parametric bootstrap
 ## =====================================================================
 
-#' Parametric bootstrap confidence bands for a spline drifting Markov model
+#' Parametric Bootstrap Confidence Bands for a Spline Drifting Markov Model
 #'
 #' @description Simulates \code{B} sets of sequences from a fitted model (same number and
 #'   lengths of sequences as the data), refits the model with the same settings (number of
@@ -14,7 +14,7 @@
 #'   selection. Each replicate costs one simulation and one fit; for long sequences, the fast
 #'   least squares estimators (\code{method = "bspline"}) are a good choice.
 #'
-#' @param x An object of class \code{sdmm} returned by \code{\link{fitsdmm}}.
+#' @param x An object of class \code{sdmm} returned by \code{\link{fit_sdmm}}.
 #' @param B Number of bootstrap replicates.
 #' @param type \code{"states"} (default): marginal probabilities \eqn{P(X_t = v)};
 #'   \code{"stationary"}: probabilities of the states under the stationary law of
@@ -29,15 +29,15 @@
 #'   contexts, states] for \code{"transitions"}), \code{replicates} (all the bootstrap
 #'   estimates), \code{positions}, \code{type}, \code{level}, \code{B} and \code{model}.
 #' @author Nicolas Vergne
-#' @seealso \code{\link{fitsdmm}}, \code{\link{plot.bootsdmm}}
+#' @seealso \code{\link{fit_sdmm}}, \code{\link{plot.bootsdmm}}
 #' @export
 #' @examples
 #' data(lambda)
-#' m <- fitsdmm(lambda[1:10001], 1, c("a", "c", "g", "t"), N = 4)
-#' bs <- bootsdmm(m, B = 10, seed = 1)
+#' m <- fit_sdmm(lambda[1:10001], 1, c("a", "c", "g", "t"), N = 4)
+#' bs <- boot_sdmm(m, B = 10, seed = 1)
 #' bs
 #' plot(bs)
-bootsdmm <- function(x, B = 100, type = c("states", "stationary", "transitions"), positions = NULL,
+boot_sdmm <- function(x, B = 100, type = c("states", "stationary", "transitions"), positions = NULL,
                      level = 0.95, seed = NULL) {
   if (!inherits(x, "sdmm")) stop("'x' must be an object of class 'sdmm'")
   type <- match.arg(type)
@@ -50,7 +50,7 @@ bootsdmm <- function(x, B = 100, type = c("states", "stationary", "transitions")
   lens <- if (is.null(x$seqlengths)) n + 1L else x$seqlengths
   inner <- x$alpha[-c(1, length(x$alpha))]
   refit <- function(seqs) {
-    fitsdmm(seqs, x$order, x$states, N = x$N, degree = x$degree, method = x$method,
+    fit_sdmm(seqs, x$order, x$states, N = x$N, degree = x$degree, method = x$method,
             knots = if (length(inner) > 0) inner else NULL, smoothness = x$smoothness,
             lambda = x$lambda, pen.order = x$pen.order,
             nar = if (is.null(x$nar)) 10 else x$nar,
@@ -62,7 +62,7 @@ bootsdmm <- function(x, B = 100, type = c("states", "stationary", "transitions")
   }
   quantity <- function(m) {
     switch(type,
-           states = stateProbabilities(m)[positions + 1L, , drop = FALSE],
+           states = state_probabilities(m)[positions + 1L, , drop = FALSE],
            stationary = .stationary_states(m, positions),
            transitions = .trans_array(m, positions))
   }
@@ -90,7 +90,7 @@ bootsdmm <- function(x, B = 100, type = c("states", "stationary", "transitions")
             class = "bootsdmm")
 }
 
-#' @rdname bootsdmm
+#' @rdname boot_sdmm
 #' @param ... Not used.
 #' @export
 print.bootsdmm <- function(x, ...) {
@@ -105,7 +105,7 @@ print.bootsdmm <- function(x, ...) {
   invisible(x)
 }
 
-#' Plot parametric bootstrap bands
+#' Plot Parametric Bootstrap Bands
 #'
 #' @description One panel per state \eqn{v}: estimate and pointwise bootstrap band of
 #'   \eqn{P(X_t = v)} (\code{type = "states"}) or of \eqn{\Pi_{t/n}(u, v)} for one context
@@ -147,7 +147,7 @@ plot.bootsdmm <- function(x, context = NULL, col = "firebrick", ...) {
 .stationary_states <- function(m, positions) {
   s <- length(m$states)
   out <- t(vapply(positions, function(t) {
-    p <- getStationaryLaw(m, t)
+    p <- stationary_law(m, t)
     if (m$order == 0) p else tapply(p, rep(seq_len(s), times = length(p) / s), sum)
   }, numeric(s)))
   matrix(out, length(positions), s)

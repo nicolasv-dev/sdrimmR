@@ -1,4 +1,4 @@
-#' lambda genome
+#' Genome of the Phage Lambda
 #'
 #' Complete genome of the phage lambda (enterobacteria phage \eqn{\lambda}),
 #' of length 48502, as a character vector over the alphabet \code{c("a","c","g","t")}.

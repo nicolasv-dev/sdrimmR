@@ -1,10 +1,10 @@
 ---
-title: "sdrimmR: drifting Markov models with polynomial splines"
+title: "sdrimmR: Drifting Markov Models with Polynomial Splines"
 output:
   rmarkdown::html_vignette:
     number_sections: true
 vignette: >
-  %\VignetteIndexEntry{sdrimmR: drifting Markov models with polynomial splines}
+  %\VignetteIndexEntry{sdrimmR: Drifting Markov Models with Polynomial Splines}
   %\VignetteEncoding{UTF-8}
   %\VignetteEngine{knitr::rmarkdown}
 ---
@@ -31,9 +31,28 @@ $$\Pi_x = \sum_{j=1}^{p} B_j(x)\, \Theta_j .$$
 With $N = 1$ the polynomial DMM is recovered; with $d = 0$, the chain is homogeneous on each
 segment.
 
+These **matrix splines** define a new family of drifting Markov models, of any order and on any
+finite alphabet. In the B-spline basis, the functions $B_j$ are non-negative, sum to one and
+are local (each one is non-zero on at most $d + 1$ segments). With stochastic matrices
+$\Theta_j$, the transition matrix at each position is therefore a mixture of a few stochastic
+matrices with local weights:
+
+* $\Pi_x$ is a transition matrix at every position, by construction;
+* inserting knots keeps the model stochastic (the new coefficients are convex combinations of
+  the old ones), so that spline DMMs with more knots contain those with fewer knots;
+* a change of the drift at one place of the sequence only modifies the nearby coefficients:
+  local features (peaks, changes of composition) are followed where a single polynomial
+  smooths them out, and the approximation error of a smooth drift decreases as $1/N^2$ with
+  $N$ segments, instead of $1/d$ with the degree $d$ of a polynomial DMM;
+* the model is a Markov chain: it can be simulated, and its stationary and marginal laws are
+  computed directly (`stationary_law()`, `state_probabilities()`);
+* the least squares estimators have a closed form with banded linear systems, and the
+  B-splines are evaluated locally, so that thousands of segments can be fitted on a bacterial
+  genome in seconds.
+
 ```{r basis, fig.height = 3.5}
 x <- seq(0, 1, length.out = 401)
-B <- splineBasis(x, N = 4, degree = 3)
+B <- spline_basis(x, N = 4, degree = 3)
 matplot(x, B, type = "l", lty = 1, ylab = "B-splines",
         main = "Cubic B-splines, N = 4")
 abline(v = (0:4) / 4, lty = 3, col = "grey")
@@ -44,15 +63,15 @@ abline(v = (0:4) / 4, lty = 3, col = "grey")
 Three models are available: **SpM** (degree $d$, continuous derivatives of order $0, \ldots, d-1$,
 $N + d$ free matrices), and two parametrizations of the cubic splines with continuous first
 derivative ($2(N+1)$ free matrices): **SpH** (power basis on each segment) and **Spl** (Hermite
-basis: value and derivative at each knot). The function `fitsdmm()` provides six estimators
+basis: value and derivative at each knot). The function `fit_sdmm()` provides six estimators
 (argument `method`):
 
 | method | models | criterion | algorithm |
 |---|---|---|---|
 | `"bspline"` | SpM (SpH/Spl with `smoothness = 1`) | (penalized) least squares | closed form in the B-spline basis |
 | `"global"` | SpM | least squares | power basis on each segment + Lagrange multipliers |
-| `"sequential"` | SpH | least squares | "allers et retours" (`update = "two-sided"`) |
-| `"hermite"` | Spl | least squares | "allers et retours" (`update = "two-sided"`) |
+| `"sequential"` | SpH | least squares | back-and-forth sweeps (`update = "two-sided"`) |
+| `"hermite"` | Spl | least squares | back-and-forth sweeps (`update = "two-sided"`) |
 | `"em"` | SpM | maximum likelihood, stochastic coefficients | EM algorithm |
 | `"softmax"` | SpM | penalized maximum likelihood, logistic link | Newton-Raphson |
 
@@ -63,14 +82,14 @@ least squares estimator; the B-spline computation is better conditioned:
 data(lambda)
 E <- c("a", "c", "g", "t")
 x <- lambda[1:20001]
-g <- fitsdmm(x, order = 1, states = E, N = 4, degree = 3, method = "global")
-b <- fitsdmm(x, order = 1, states = E, N = 4, degree = 3, method = "bspline")
-pidistance(g, b)$mean
+g <- fit_sdmm(x, order = 1, states = E, N = 4, degree = 3, method = "global")
+b <- fit_sdmm(x, order = 1, states = E, N = 4, degree = 3, method = "bspline")
+pi_distance(g, b)$mean
 c(global = min(g$rcond), bspline = min(b$rcond))   # reciprocal condition numbers
 g
 ```
 
-For SpH and Spl, the "allers et retours" re-estimate the value and the derivative of the spline at
+For SpH and Spl, the back-and-forth sweeps re-estimate the value and the derivative of the spline at
 each knot with the data of the two adjacent segments (`update = "two-sided"`, a block Gauss-Seidel
 algorithm). The least squares criterion decreases at each step, and both converge to the least
 squares estimator of the $C^1$ cubic splines, which also has a closed form (`"bspline"` with
@@ -79,11 +98,11 @@ squares estimator of the $C^1$ cubic splines, which also has a closed form (`"bs
 in which each knot is estimated with a single adjacent segment, does not converge.)
 
 ```{r ar}
-h2 <- fitsdmm(x, 1, E, N = 4, method = "hermite", nar = 5, update = "two-sided")
+h2 <- fit_sdmm(x, 1, E, N = 4, method = "hermite", nar = 5, update = "two-sided")
 h2$criterion[1, ]                    # criterion of the first context after each half sweep
-c1 <- fitsdmm(x, 1, E, N = 4, degree = 3, smoothness = 1, method = "bspline")
-q <- fitsdmm(x, 1, E, N = 4, method = "sequential", nar = 5, update = "two-sided")
-c(distance = pidistance(q, c1)$mean, npar.SpH = c1$npar, npar.SpM = b$npar)
+c1 <- fit_sdmm(x, 1, E, N = 4, degree = 3, smoothness = 1, method = "bspline")
+q <- fit_sdmm(x, 1, E, N = 4, method = "sequential", nar = 5, update = "two-sided")
+c(distance = pi_distance(q, c1)$mean, npar.SpH = c1$npar, npar.SpM = b$npar)
 ```
 
 The maximum likelihood estimators guarantee stochastic transition matrices (`"em"`: the B-spline coefficient
@@ -92,41 +111,41 @@ multinomial logistic link) and allow a large number of knots with a difference p
 (P-splines, argument `lambda`):
 
 ```{r new}
-e <- fitsdmm(x, 1, E, N = 4, method = "em")
-s <- fitsdmm(x, 1, E, N = 20, method = "softmax", lambda = 100)
+e <- fit_sdmm(x, 1, E, N = 4, method = "em")
+s <- fit_sdmm(x, 1, E, N = 20, method = "softmax", lambda = 100)
 c(LS = b$loglik, EM = e$loglik, softmax = s$loglik)
 c(LS = b$npar, EM = e$npar, softmax = s$npar)   # effective number of parameters
-getTransitionMatrix(s, 10000)
+transition_matrix(s, 10000)
 ```
 
 # Model selection
 
-`selectsdmm()` fits a grid of numbers of segments and/or penalties and returns AIC and BIC (with
+`select_sdmm()` fits a grid of numbers of segments and/or penalties and returns AIC and BIC (with
 the correct number of parameters $|E|^k(|E|-1)(N+d)$, or the effective number of parameters
 for penalized fits), and the generalized cross-validation criterion GCV of the least squares
 criterion, the natural choice for the least squares estimators (`criterion = "GCV"`), which do not
 maximize the likelihood:
 
 ```{r select}
-sel <- selectsdmm(x, 1, E, N = 1:6, method = "bspline")
+sel <- select_sdmm(x, 1, E, N = 1:6, method = "bspline")
 sel$table
-sel2 <- selectsdmm(x, 1, E, N = 20, lambda = 10^(0:4), method = "softmax", criterion = "AIC")
+sel2 <- select_sdmm(x, 1, E, N = 20, lambda = 10^(0:4), method = "softmax", criterion = "AIC")
 sel2$table
-sel3 <- selectsdmm(x, 1, E, N = 20, lambda = 10^(0:4), method = "bspline", criterion = "GCV")
+sel3 <- select_sdmm(x, 1, E, N = 20, lambda = 10^(0:4), method = "bspline", criterion = "GCV")
 sel3$best$lambda
 ```
 
-`cvsdmm()` compares any model specification by blocked cross-validation, with the logarithmic
+`cv_sdmm()` compares any model specification by blocked cross-validation, with the logarithmic
 score, the quadratic (Brier) score and the root mean squared error of prediction:
 
 ```{r cv}
-cvsdmm(x, 1, E, K = 5, N = 20, method = "bspline", lambda = sel3$best$lambda)
+cv_sdmm(x, 1, E, K = 5, N = 20, method = "bspline", lambda = sel3$best$lambda)
 ```
 
 # Simulation and comparison with a known model
 
 A DMM can be defined by any function `Pi(x)` with `fdmm()` or by its B-spline coefficients with
-`sdmm()`. `pidistance()` measures the distance between two models.
+`sdmm()`. `pi_distance()` measures the distance between two models.
 
 ```{r simu, fig.height = 6}
 P0 <- matrix(c(.40, .20, .25, .15,
@@ -139,9 +158,9 @@ truth <- fdmm(E, 1, 20000, function(x) {
   (1 - w) * P0 + w * P1
 })
 z <- simulate(truth, seed = 3)
-fit <- selectsdmm(z, 1, E, N = 20, lambda = 10^seq(0, 5, 0.5),
+fit <- select_sdmm(z, 1, E, N = 20, lambda = 10^seq(0, 5, 0.5),
                   method = "softmax", criterion = "AIC")$best
-pidistance(fit, truth)$mean
+pi_distance(fit, truth)$mean
 ```
 
 `plot()` draws one panel per state. With `type = "transitions"`, the panels are the transition
@@ -162,8 +181,8 @@ penalty (selected by AIC), a spline DMM follows the local peaks of the compositi
 lambda, which the polynomial DMM smooths out:
 
 ```{r peaks, fig.height = 6.5, fig.width = 9, out.width = "100%"}
-p5 <- fitsdmm(lambda, 1, E, N = 1, degree = 5, method = "global")
-sp <- fitsdmm(lambda, 1, E, N = 80, method = "softmax", lambda = 10)
+p5 <- fit_sdmm(lambda, 1, E, N = 1, degree = 5, method = "global")
+sp <- fit_sdmm(lambda, 1, E, N = 80, method = "softmax", lambda = 10)
 c(polynomial = AIC(p5), spline = AIC(sp))
 plot(sp, sequences = lambda, window = 2000,
      label = sprintf("softmax P-spline, N = 80 (%.1f parameters)", sp$npar),
@@ -173,15 +192,15 @@ plot(sp, sequences = lambda, window = 2000,
 
 # Confidence bands
 
-`bootsdmm()` computes pointwise confidence bands by parametric bootstrap: sequences are
+`boot_sdmm()` computes pointwise confidence bands by parametric bootstrap: sequences are
 simulated from the fitted model (same number and lengths as the data), the model is refitted
 with the same number of segments and penalty, and percentile bands are returned for
 $P(X_t = v)$ (or for the transition probabilities, `type = "transitions"`). The fast least squares
 estimators are well suited to this:
 
 ```{r boot, fig.height = 6.5, fig.width = 9, out.width = "100%"}
-b20 <- fitsdmm(lambda, 1, E, N = 20, method = "bspline", lambda = 10)
-bs <- bootsdmm(b20, B = 30, seed = 1)
+b20 <- fit_sdmm(lambda, 1, E, N = 20, method = "bspline", lambda = 10)
+bs <- boot_sdmm(b20, B = 30, seed = 1)
 bs
 plot(bs)
 ```
@@ -200,43 +219,30 @@ the criteria (`fit.method = "sum"`, default), as in `drimmR` and `gdrimmR`.
 ```{r relative}
 seqs <- list(lambda[1:20001], lambda[20002:30001], lambda[30002:48502])
 lengths(seqs)
-r <- fitsdmm(seqs, 1, E, N = 4, positions = "relative")
+r <- fit_sdmm(seqs, 1, E, N = 4, positions = "relative")
 r$positions
-getTransitionMatrix(r, r$length / 2)     # middle of every sequence
+transition_matrix(r, r$length / 2)     # middle of every sequence
 length(simulate(r, sequence_size = 5000, seed = 1))
-r_mean <- fitsdmm(seqs, 1, E, N = 4, fit.method = "mean")   # mean of the three fits
-r_b4 <- fitsdmm(seqs, 1, E, N = 4, model.size = c(30000, 15000, 25000))
+r_mean <- fit_sdmm(seqs, 1, E, N = 4, fit.method = "mean")   # mean of the three fits
+r_b4 <- fit_sdmm(seqs, 1, E, N = 4, model.size = c(30000, 15000, 25000))
 r_b4$model.sizes
 c(sum = logLik(r), mean = logLik(r_mean), sizes = logLik(r_b4))
 ```
 
-# Interface with DRIMM
-
-The least squares estimators of SpM, SpH and Spl are also implemented in the C++ program DRIMM 2.8
-(<https://github.com/nicolasv-dev/drimmC>, options `-SpM`, `-SpH`, `-Spl`), which can also be used
-without installation through its web interface WebDRIMM 2.0
-(<https://github.com/nicolasv-dev/webdrimm>). Their model files can be read with `readDrimm()`;
-sequences can be written in FASTA format with `writeFasta()`:
-
-```{r drimm-run, eval = FALSE}
-writeFasta(lambda[1:10001], "lambda10k.fa")
-system("DRIMM -SpM -deg 3 -N 4 -order 1 -s lambda10k.fa -a dna.alpha -out lambda10k")
-```
-
-The package contains the file written by this command:
-
-```{r drimm}
-d <- readDrimm(system.file("extdata", "lambda10k.config_0.out", package = "sdrimmR"), E)
-d
-g10 <- fitsdmm(lambda[1:10001], 1, E, N = 4, method = "global")
-pidistance(d, g10)$mean    # same estimator
-```
-
 # Other functions
 
-`getStationaryLaw()`, `stateProbabilities()` (marginal laws along the sequence),
-`localFrequencies()` (non-parametric local transition frequencies), `logLik()`, `AIC()`, `BIC()` (also for new sequences: `logLik(m, sequences)`),
-`simulate()`, `plot()`.
+`stationary_law()`, `state_probabilities()` (marginal laws along the sequence),
+`local_frequencies()` (non-parametric local transition frequencies), `simulate()`, `plot()`,
+and `logLik()`, for the training sequences or for any sequences, with any model, fitted or
+given by its parameters (`sdmm()`, `fdmm()`). The `stats` functions `AIC()` and `BIC()` apply
+to the fitted models and to any log-likelihood:
+
+```{r loglik}
+y <- simulate(sp, sequence_size = 20000, seed = 2)
+logLik(sp, sequences = y)
+BIC(logLik(sp, sequences = y))
+AIC(p5, sp)
+```
 
 # References
 

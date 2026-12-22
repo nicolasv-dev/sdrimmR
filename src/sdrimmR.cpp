@@ -1,8 +1,7 @@
 // sdrimmR: estimation of drifting Markov models by polynomial splines
 //
-// C++ implementation (RcppArmadillo) of the spline estimators of the DRIMM
-// software (N. Vergne, Laboratoire Statistique & Genome, 2008: classes Splines_M,
-// Splines and Splines_H) and of the other estimators (B-spline least squares,
+// C++ implementation (RcppArmadillo) of the spline estimators of the thesis of
+// N. Vergne (2008: models SpM, Spl and SpH) and of the other estimators (B-spline least squares,
 // constrained maximum likelihood by EM, penalized softmax maximum likelihood).
 //
 // Conventions (all functions):
@@ -138,7 +137,7 @@ List cpp_ls_solve(const arma::cube& G, const arma::cube& R, const arma::mat& P,
 }
 
 // ---------------------------------------------------------------------------
-// Method "global" (thesis section 1.3.2, class Splines_M of DRIMM)
+// Method "global" (thesis section 1.3.2, model SpM)
 // Pi_t^i = sum_j (t/n)^j M_j^i on segment i, continuity of the derivatives of
 // order 0, ..., d-1 at the knots, Lagrange multipliers: one linear system of
 // size N(d+1) + d(N-1) for each context u.
@@ -206,9 +205,9 @@ List cpp_global_power(IntegerVector ctx, IntegerVector y, NumericVector x,
 //   Pi(x) = A_i a(k) + h S_i b(k) + A_{i+1} c(k) - h S_{i+1} d(k),
 //   k = (x - alpha_i)/h, h = alpha_{i+1} - alpha_i,
 //   a = 2k^3-3k^2+1, b = k^3-2k^2+k, c = -2k^3+3k^2, d = -k^3+k^2,
-// A_i = Pi(alpha_i), S_i = Pi'(alpha_i). Estimation by "allers et retours":
+// A_i = Pi(alpha_i), S_i = Pi'(alpha_i). Estimation by back-and-forth sweeps:
 // initialization on the first segment, then (A_i, S_i) re-estimated knot after
-// knot.  update = 0 ("one-sided", DRIMM): each knot is estimated from the data
+// knot.  update = 0 ("one-sided", original version): each knot is estimated from the data
 // of one adjacent segment only.  update = 1 ("two-sided"): block Gauss-Seidel,
 // each knot is estimated from the data of its two adjacent segments, which
 // converges to the global least squares estimator.
@@ -247,7 +246,7 @@ static double ls_crit(const arma::mat& G, const arma::mat& R, const arma::mat& t
   return arma::accu(th % (G * th)) - 2.0 * arma::accu(th % R) + cnt;
 }
 
-//' Hermite spline estimation by "allers et retours" (internal)
+//' Hermite spline estimation by back-and-forth sweeps (internal)
 //' @noRd
 // [[Rcpp::export]]
 List cpp_hermite(IntegerVector ctx, IntegerVector y, NumericVector x,
@@ -293,7 +292,7 @@ List cpp_hermite(IntegerVector ctx, IntegerVector y, NumericVector x,
     // initialization: knots 0 and 1 from the first segment
     th.rows(0, 3) = robust_solve(Gs(u, 0), Rs(u, 0), r);
     if (update == 1) {
-      // as in DRIMM 2.7: one one-sided ALLER to initialize all the knots
+      // one one-sided forward sweep to initialize all the knots
       for (int i = 0; i < N; i++) {
         arma::mat A = Gs(u, i).submat(I23, I23);
         arma::mat b = Rs(u, i).rows(2, 3) - Gs(u, i).submat(I23, I01) * th.rows(2 * i, 2 * i + 1);
@@ -304,7 +303,7 @@ List cpp_hermite(IntegerVector ctx, IntegerVector y, NumericVector x,
     for (int ar = 0; ar < nar; ar++) {
       if (update == 1) {
         // two-sided: knot m re-estimated with segments m-1 and m (block Gauss-Seidel),
-        // ALLER m = 0..N then RETOUR m = N..0 (as in DRIMM 2.7)
+        // forward sweep m = 0..N then backward sweep m = N..0
         for (int sw = 0; sw < 2; sw++) {
           for (int mm = 0; mm <= N; mm++) {
             int m = (sw == 0) ? mm : N - mm;
@@ -323,14 +322,14 @@ List cpp_hermite(IntegerVector ctx, IntegerVector y, NumericVector x,
         }
         continue;
       }
-      // ALLER: knots 1, ..., N (one-sided: data of segment i only)
+      // forward sweep: knots 1, ..., N (one-sided: data of segment i only)
       for (int i = 0; i < N; i++) {
         arma::mat A = Gs(u, i).submat(I23, I23);
         arma::mat b = Rs(u, i).rows(2, 3) - Gs(u, i).submat(I23, I01) * th.rows(2 * i, 2 * i + 1);
         th.rows(2 * i + 2, 2 * i + 3) = robust_solve(A, b, r);
       }
       crit(u, 2 * ar + 1) = ls_crit(Gf, Rf, th, cnt[u]);
-      // RETOUR: knots N-1, ..., 0
+      // backward sweep: knots N-1, ..., 0
       for (int i = N - 1; i >= 0; i--) {
         arma::mat A = Gs(u, i).submat(I01, I01);
         arma::mat b = Rs(u, i).rows(0, 1) - Gs(u, i).submat(I01, I23) * th.rows(2 * i + 2, 2 * i + 3);
@@ -345,9 +344,9 @@ List cpp_hermite(IntegerVector ctx, IntegerVector y, NumericVector x,
 
 // ---------------------------------------------------------------------------
 // Method "sequential" (thesis section 1.3.3 "sans fonctions de base",
-// class Splines_H of DRIMM): cubic polynomials in the power basis on each
+// model SpH): cubic polynomials in the power basis on each
 // segment, estimated segment after segment with the value and the derivative
-// imposed at the knot shared with the previous (ALLER) or next (RETOUR)
+// imposed at the knot shared with the previous (forward sweep) or next (backward sweep)
 // segment.
 // ---------------------------------------------------------------------------
 
@@ -423,11 +422,11 @@ List cpp_sequential(IntegerVector ctx, IntegerVector y, NumericVector x,
       B.rows(4, 7) = Rs(u, 1);
       arma::mat X = robust_solve(K, B, r);
       rc = std::min(rc, r);
-      bw[0] = X.rows(0, 3);   // first segment (used by the first ALLER)
+      bw[0] = X.rows(0, 3);   // first segment (used by the first forward sweep)
       fw[1] = X.rows(4, 7);
     }
     if (update == 1) {
-      // as in DRIMM 2.7: one one-sided ALLER, then two-sided allers et retours: the two
+      // one one-sided forward sweep, then two-sided back-and-forth sweeps: the two
       // segments adjacent to knot m are re-estimated jointly, C1 at knot m, with the value and
       // derivative imposed at knots m-1 and m+1 by the (fixed) neighbouring segments.
       std::vector<arma::mat> S(N);
@@ -481,14 +480,14 @@ List cpp_sequential(IntegerVector ctx, IntegerVector y, NumericVector x,
       for (int m = 0; m < N; m++) bw[m] = S[m];
     } else
     for (int ar = 0; ar < std::max(nar, 1); ar++) {
-      // ALLER: segment m+1 given segment m at alpha_{m+1}
+      // forward sweep: segment m+1 given segment m at alpha_{m+1}
       for (int m = 0; m < N - 1; m++) {
         const arma::mat& prev = (m == 0) ? bw[0] : fw[m];
         double a = alpha[m + 1];
         fw[m + 1] = ls_pinned(Gs(u, m + 1), Rs(u, m + 1), a, cval(a) * prev, cder(a) * prev, r);
         rc = std::min(rc, r);
       }
-      // RETOUR: segment m-1 given segment m at alpha_m
+      // backward sweep: segment m-1 given segment m at alpha_m
       bw[N - 1] = fw[N - 1];
       for (int m = N - 1; m >= 1; m--) {
         double a = alpha[m];

@@ -1,3 +1,22 @@
+# sdrimmR 0.3.0
+
+* Consistent snake_case function names, as in `drimmR` (>= 1.2.1): `fit_sdmm()`,
+  `select_sdmm()`, `cv_sdmm()`, `boot_sdmm()`, `transition_matrix()`, `stationary_law()`,
+  `state_probabilities()`, `local_frequencies()`, `sliding_frequencies()`, `spline_basis()`,
+  `pi_distance()`. The former names (`fitsdmm()`, `getTransitionMatrix()`, ...) are kept as
+  aliases.
+* The methods `AIC.sdmm()` and `BIC.sdmm()` are removed: `logLik()` returns an object of class
+  `"logLik"`, so the functions `AIC()` and `BIC()` of `stats` apply directly, `AIC(m)`,
+  `AIC(m1, m2)`; for other sequences, `AIC(logLik(m, sequences = x))` replaces
+  `AIC(m, sequences = x)`. The log-likelihood of any sequences can still be computed for any
+  model, fitted or given by its parameters (`sdmm()`, `fdmm()`).
+* `readDrimm()`, `writeFasta()` and the example file of `inst/extdata` are removed.
+* Help pages: titles in title case, descriptions completed, proofreading.
+* Stricter argument checks with clear messages (`simulate()`, `fit_sdmm()`, `select_sdmm()`,
+  `cv_sdmm()`, `spline_basis()`, `local_frequencies()`, `sliding_frequencies()`, `sdmm()`,
+  `fdmm()`); `transition_matrix()` and `stationary_law()` have a default method with an
+  explicit error.
+
 # sdrimmR 0.2.0
 
 * New arguments `fit.method` and `model.size` of `fitsdmm()`, as in `drimmR::fitdmm()` and
@@ -6,8 +25,8 @@
   minus one; `"relative"`: length of the sequence minus one) or by `model.size` (one size
   common to all the sequences, possibly larger than the longest one, or one size per
   sequence: beginnings of chains of known sizes). The sequences are combined by
-  `fit.method = "sum"` (default, criteria summed, DRIMM option `-ss`) or `"mean"` (mean of the
-  spline coefficients of the fits of the sequences, DRIMM option `-sm`). The default of
+  `fit.method = "sum"` (default, criteria summed) or `"mean"` (mean of the
+  spline coefficients of the fits of the sequences). The default of
   `positions` is now `NULL` (`"absolute"` for `"sum"`, `"relative"` for `"mean"`): unchanged
   results with the default `"sum"`. New components `model.sizes` and `fit.method`;
   `positions` can be `"given"`; `logLik()`, `cvsdmm()` and `bootsdmm()` use the sizes `n_h`.
@@ -29,11 +48,10 @@
 * New `bootsdmm()`: parametric bootstrap pointwise confidence bands for `P(X_t = v)` or for the
   transition probabilities, with `print()` and `plot()` methods.
 * `init.estim = "stationary"` (default): stationary law of `Pi_{(k-1)/n}`, the transition matrix
-  at the position of the last letter of the initial `k`-word, as in `drimmR` and DRIMM (it was
-  `Pi_{k/n}`).
+  at the position of the last letter of the initial `k`-word, as in `drimmR` (it was `Pi_{k/n}`).
 * `fitsdmm()$loglik`, `logLik()`, `AIC()`, `BIC()`, `selectsdmm()`: the log-likelihood contains the
-  log probability of the first `k`-word of each sequence under the initial law, as in `drimmR` and
-  DRIMM (it was conditional on the first `k` letters). BIC uses the number of states `n + 1` of
+  log probability of the first `k`-word of each sequence under the initial law, as in `drimmR`
+  (it was conditional on the first `k` letters). BIC uses the number of states `n + 1` of
   the sequences (`nobs`), as in `drimmR` (it used the number of transitions).
 * Log-likelihood and information criteria through the generic functions of `stats`, as in
   `smmR`: `logLik(m)` (training sequences) or `logLik(m, sequences)` (any sequences; one value
@@ -42,24 +60,23 @@
   as those of `drimmR` and `gdrimmR`, which masked each other.
 * `simulate()`: argument `sequence_size` (number of simulated states, `m + 1` for `X_0, ..., X_m`),
   as in `drimmR`; it replaces `model_size`.
-* Example DRIMM 2.8 model file in `inst/extdata`; examples for all exported functions; more tests.
+* Examples for all exported functions; more tests.
 * `inst/CITATION`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`; repository on GitHub.
 
 # sdrimmR 0.1.0
 
 * `fitsdmm()`: the default of `update` (methods `"hermite"` and `"sequential"`) is now
-  `"two-sided"` (convergent allers et retours); `"one-sided"` (thesis version) is kept for comparison.
+  `"two-sided"` (convergent back-and-forth sweeps); `"one-sided"` (thesis version) is kept for comparison.
 
 * `plot()` draws one panel per state: marginal probabilities `P(X_t = v)` with sliding window
   frequencies (`type = "states"`, default, as in gdrimmR) or transition probabilities with local
   transition frequencies (`type = "transitions"`); other models can be overlaid (`compare`).
-* `slidingFrequencies()`; `readDrimm(version = )` reads files of DRIMM 2.5 to 2.8 and WebDRIMM 2.0.
+* `slidingFrequencies()`.
 * Fixed `localFrequencies()` (wrong frequencies for some contexts).
 
 * First version: drifting Markov models with polynomial splines.
-* C++/RcppArmadillo implementation of the three spline estimators of DRIMM (global, Hermite and
-  sequential "allers et retours").
+* C++/RcppArmadillo implementation of the three spline least squares estimators of the thesis
+  (global, Hermite and sequential back-and-forth sweeps).
 * New estimators: B-spline (penalized) least squares, constrained maximum likelihood (EM),
   penalized softmax maximum likelihood.
-* Model selection (`selectsdmm()`), simulation, distances, local frequencies, reading of DRIMM
-  configuration files (`readDrimm()`).
+* Model selection (`selectsdmm()`), simulation, distances, local frequencies.

@@ -1,7 +1,7 @@
 ## Model objects: spline DMMs (class sdmm) and DMMs given by a function (class fdmm)
 ## =====================================================================
 
-#' Spline drifting Markov model with given parameters
+#' Spline Drifting Markov Model with Given Parameters
 #'
 #' @description Creates an object of class \code{sdmm} from its B-spline coefficient
 #'   matrices, for instance to simulate sequences from a known model.
@@ -9,7 +9,7 @@
 #' @details The model is \eqn{\Pi_{t/n} = \sum_{j=1}^{p} B_j(t/n) \Theta_j} (identity link)
 #'   or \eqn{\Pi_{t/n}(u, \cdot) = \mathrm{softmax}(\sum_j B_j(t/n) \Theta_j(u, \cdot))}
 #'   (softmax link), where \eqn{B_1, \ldots, B_p} is the B-spline basis of
-#'   \code{\link{splineBasis}}. With the identity link and stochastic matrices
+#'   \code{\link{spline_basis}}. With the identity link and stochastic matrices
 #'   \eqn{\Theta_j}, \eqn{\Pi_{t/n}} is stochastic for all \eqn{t}.
 #'
 #' @param states Vector of the states.
@@ -30,12 +30,14 @@
 #' P1 <- matrix(0.25, 4, 4)
 #' P2 <- matrix(c(.7, .1, .1, .1), 4, 4, byrow = TRUE)
 #' m <- sdmm(E, 1, coef = list(P1, P2, P1, P2, P1), length = 10000, N = 2, degree = 3)
-#' getTransitionMatrix(m, 2500)
+#' transition_matrix(m, 2500)
 #' x <- simulate(m, seed = 1)
 sdmm <- function(states, order, coef, length, N = 4, degree = 3, knots = NULL,
                  smoothness = degree - 1, link = c("identity", "softmax"), init = NULL) {
   link <- match.arg(link)
   .check_states(states)
+  if (!.is_valid_integer(order) || order < 0) stop("'order' must be a non-negative integer")
+  if (!.is_valid_integer(length) || length < 1) stop("'length' must be a positive integer")
   s <- length(states)
   nctx <- s^order
   alpha <- .make_knots(N, knots)
@@ -59,12 +61,12 @@ sdmm <- function(states, order, coef, length, N = 4, degree = 3, knots = NULL,
                           link = link, coef = arr, npar = nctx * (s - 1) * p,
                           lambda = 0, init.estim = NULL),
                      class = "sdmm")
-  if (order > 0) model$init.estim <- if (is.null(init)) getStationaryLaw(model, order - 1L) else init
+  if (order > 0) model$init.estim <- if (is.null(init)) stationary_law(model, order - 1L) else init
   model
 }
 
 
-#' Drifting Markov model given by a function
+#' Drifting Markov Model Given by a Function
 #'
 #' @description Creates an object of class \code{fdmm}: a non-homogeneous Markov chain
 #'   whose transition matrix at position \eqn{t} is \code{Pi(t/n)}. Used to define
@@ -87,10 +89,12 @@ sdmm <- function(states, order, coef, length, N = 4, degree = 3, knots = NULL,
 #' }
 #' truth <- fdmm(E, 1, 20000, Pi)
 #' x <- simulate(truth, seed = 1)
-#' fit <- fitsdmm(x, 1, E, N = 4, method = "bspline")
-#' pidistance(fit, truth)$mean
+#' fit <- fit_sdmm(x, 1, E, N = 4, method = "bspline")
+#' pi_distance(fit, truth)$mean
 fdmm <- function(states, order, length, Pi, init = NULL) {
   .check_states(states)
+  if (!.is_valid_integer(order) || order < 0) stop("'order' must be a non-negative integer")
+  if (!.is_valid_integer(length) || length < 1) stop("'length' must be a positive integer")
   if (!is.function(Pi)) stop("'Pi' must be a function")
   s <- length(states)
   P0 <- Pi(0)
@@ -98,7 +102,7 @@ fdmm <- function(states, order, length, Pi, init = NULL) {
   model <- structure(list(states = states, order = order, length = length, Pi = Pi,
                           method = "function", init.estim = NULL),
                      class = "fdmm")
-  if (order > 0) model$init.estim <- if (is.null(init)) getStationaryLaw(model, order - 1L) else init
+  if (order > 0) model$init.estim <- if (is.null(init)) stationary_law(model, order - 1L) else init
   model
 }
 

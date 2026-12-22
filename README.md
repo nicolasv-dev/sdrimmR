@@ -12,8 +12,16 @@ segment, and the pieces are glued with continuous derivatives at the knots:
 `Pi_x = sum_j B_j(x) Theta_j`  (B-spline basis, `N + d` matrices).
 
 With `N = 1` the polynomial DMM is recovered; with `d = 0`, the chain is
-homogeneous on each segment. Splines capture local peaks of the transition
-probabilities that a single polynomial smooths out.
+homogeneous on each segment.
+
+These matrix splines define a new family of drifting Markov models, of any order
+and on any finite alphabet. With stochastic coefficient matrices `Theta_j`, the
+transition matrix at each position is a mixture of a few stochastic matrices with
+local B-spline weights: it is stochastic by construction, it stays stochastic
+when knots are inserted, and it follows local features (peaks, changes of
+composition) that a single polynomial smooths out. The least squares estimators
+have a closed form with banded systems, so thousands of segments can be fitted
+on a bacterial genome in seconds.
 
 Three models are available: **SpM** (degree `d`, derivatives of order
 `0, ..., d-1` continuous) and two parametrizations of the cubic splines with a
@@ -24,8 +32,8 @@ continuous first derivative, **SpH** (power basis on each segment) and **Spl**
 |---|---|---|---|
 | `"bspline"` | SpM | (penalized) least squares | closed form in the B-spline basis |
 | `"global"` | SpM | least squares | Lagrange multipliers |
-| `"sequential"` | SpH | least squares | "allers et retours" |
-| `"hermite"` | Spl | least squares | "allers et retours" |
+| `"sequential"` | SpH | least squares | back-and-forth sweeps |
+| `"hermite"` | Spl | least squares | back-and-forth sweeps |
 | `"em"` | SpM | maximum likelihood, stochastic coefficients | EM algorithm |
 | `"softmax"` | SpM | penalized maximum likelihood, logistic link | Newton-Raphson |
 
@@ -47,46 +55,45 @@ E <- c("a", "c", "g", "t")
 x <- lambda[1:20001]
 
 # cubic spline DMM with 4 segments, least squares in the B-spline basis
-b <- fitsdmm(x, order = 1, states = E, N = 4, degree = 3, method = "bspline")
+b <- fit_sdmm(x, order = 1, states = E, N = 4, degree = 3, method = "bspline")
 b
-getTransitionMatrix(b, 10000)
+transition_matrix(b, 10000)
 
 # model selection on the number of segments (AIC / BIC)
-sel <- selectsdmm(x, 1, E, N = 1:6, method = "bspline")
+sel <- select_sdmm(x, 1, E, N = 1:6, method = "bspline")
 sel$table
 
 # penalized maximum likelihood (P-splines with a logistic link)
-s <- fitsdmm(x, 1, E, N = 20, method = "softmax", lambda = 100)
+s <- fit_sdmm(x, 1, E, N = 20, method = "softmax", lambda = 100)
 plot(s, sequences = x, window = 1000)
 
 # parametric bootstrap confidence bands (N and lambda fixed)
-bs <- bootsdmm(b, B = 50, seed = 1)
+bs <- boot_sdmm(b, B = 50, seed = 1)
 plot(bs)
 
 # several sequences of different lengths on a common relative scale
-r <- fitsdmm(list(lambda[1:8001], lambda[20001:24001]), 1, E, N = 2, positions = "relative")
+r <- fit_sdmm(list(lambda[1:8001], lambda[20001:24001]), 1, E, N = 2, positions = "relative")
 ```
 
 A longer script that exercises all the functions is in `examples/tour.R`.
 
 Other functions:
 
-* parametric bootstrap confidence bands: `bootsdmm()`;
+* parametric bootstrap confidence bands: `boot_sdmm()`;
 * models given by their coefficients or by any function `Pi(x)`: `sdmm()`, `fdmm()`,
   then `simulate()`;
-* comparison of models: `pidistance()`;
+* comparison of models: `pi_distance()`;
 * log-likelihood and information criteria, for the training sequences or for any other
-  sequences: `logLik(m)`, `logLik(m, sequences)`, `AIC()`, `BIC()` (methods of the `stats`
-  functions, as in `smmR`);
-* laws along the sequence: `getStationaryLaw()`, `stateProbabilities()`;
-* local and sliding window frequencies: `localFrequencies()`, `slidingFrequencies()`;
-* B-spline basis: `splineBasis()`;
-* interface with the C++ software [DRIMM](https://github.com/nicolasv-dev/drimmC) and its web
-  interface [WebDRIMM](https://github.com/nicolasv-dev/webdrimm): `readDrimm()` (model files of
-  DRIMM 2.8 and WebDRIMM 2.0, and of the internal versions 2.5 to 2.7), `writeFasta()`.
+  sequences, for fitted models and for models given by their parameters: `logLik(m)`,
+  `logLik(m, sequences)` (method of `stats::logLik`), then the `stats` functions `AIC()` and
+  `BIC()`: `AIC(m)`, `AIC(m1, m2)`, `BIC(logLik(m, sequences))`;
+* laws along the sequence: `stationary_law()`, `state_probabilities()`;
+* local and sliding window frequencies: `local_frequencies()`, `sliding_frequencies()`;
+* B-spline basis: `spline_basis()`.
 
-The package follows the conventions of `drimmR` and `gdrimmR` (`fitsdmm` ~ `fitdmm`,
-`getTransitionMatrix`, `getStationaryLaw`, `loglik`, `aic`, `bic`, `simulate`, ...).
+The function names follow the conventions of `drimmR` (`fit_sdmm()` ~ `fit_dmm()`,
+`transition_matrix()`, `stationary_law()`, `simulate()`, ...). The names of sdrimmR 0.2.0
+(`fitsdmm()`, `getTransitionMatrix()`, ...) are kept as aliases.
 
 ## Getting help and contributing
 

@@ -3,7 +3,7 @@
 \docType{data}
 \name{lambda}
 \alias{lambda}
-\title{lambda genome}
+\title{Genome of the Phage Lambda}
 \format{
 A character vector of length 48502.
 }

@@ -2,10 +2,10 @@ bibentry(bibtype = "Manual",
          title = "{sdrimmR}: Drifting {M}arkov Models with Polynomial Splines",
          author = person("Nicolas", "Vergne"),
          year = "2026",
-         note = paste("R package version", utils::packageVersion("sdrimmR")),
+         note = paste("R package version", meta$Version),
          url = "https://github.com/nicolasv-dev/sdrimmR",
          textVersion = paste0("Vergne N (2026). sdrimmR: Drifting Markov Models with Polynomial ",
-                              "Splines. R package version ", utils::packageVersion("sdrimmR"),
+                              "Splines. R package version ", meta$Version,
                               ", https://github.com/nicolasv-dev/sdrimmR."))
 
 bibentry(bibtype = "Unpublished",

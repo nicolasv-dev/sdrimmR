@@ -25,7 +25,7 @@ cpp_hermite_design <- function(x, alpha) {
     .Call(`_sdrimmR_cpp_hermite_design`, x, alpha)
 }
 
-#' Hermite spline estimation by "allers et retours" (internal)
+#' Hermite spline estimation by back-and-forth sweeps (internal)
 #' @noRd
 cpp_hermite <- function(ctx, y, x, alpha, nctx, s, nar, update, start) {
     .Call(`_sdrimmR_cpp_hermite`, ctx, y, x, alpha, nctx, s, nar, update, start)

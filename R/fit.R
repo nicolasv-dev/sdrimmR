@@ -1,7 +1,7 @@
 ## Model fitting
 ## =====================================================================
 
-#' Estimation of a drifting Markov model with polynomial splines
+#' Estimation of a Drifting Markov Model with Polynomial Splines
 #'
 #' @description Estimates a \eqn{k}-th order drifting Markov model whose transition
 #'   matrix \eqn{\Pi_{t/n}} is a polynomial spline of degree \eqn{d} with \eqn{N}
@@ -16,50 +16,48 @@
 #' the polynomial DMM of Vergne (2008) (\code{drimmR::fitdmm}) is recovered.
 #' All criteria decouple over the contexts \eqn{u}. The estimators are:
 #' \describe{
-#'   \item{\code{"global"}}{(thesis, "estimation globale", class \code{Splines_M} of
-#'     DRIMM): least squares \eqn{\sum_t \sum_v (\Pi_{t/n}(u,v) - 1_{X_t = v})^2 1_{u}}
+#'   \item{\code{"global"}}{least squares \eqn{\sum_t \sum_v (\Pi_{t/n}(u,v) - 1_{X_t = v})^2 1_{u}}
 #'     in the power basis \eqn{\Pi^i_{t/n} = \sum_j (t/n)^j M^i_j} on each segment, the
 #'     \eqn{d(N-1)} continuity constraints being handled by Lagrange multipliers:
 #'     one linear system of size \eqn{N(d+1) + d(N-1)} per context. The rows of the
 #'     estimated matrices sum to one, but entries may be negative.}
-#'   \item{\code{"hermite"}}{(thesis, "fonctions de base", class \code{Splines}): \eqn{C^1}
+#'   \item{\code{"hermite"}}{\eqn{C^1}
 #'     cubic splines written in the Hermite basis (value \eqn{A_i} and derivative
-#'     \eqn{S_i} at each knot), estimated by \code{nar} "allers et retours": after an
+#'     \eqn{S_i} at each knot), estimated by \code{nar} back-and-forth sweeps: after an
 #'     initialization on the first segment, the parameters of each knot are
 #'     re-estimated in turn, the others being fixed. With \code{update = "two-sided"}
-#'     (default, as in DRIMM 2.7), after one one-sided
-#'     \code{aller} that initializes all the knots, the value and the derivative at each knot
+#'     (default), after one one-sided
+#'     forward sweep that initializes all the knots, the value and the derivative at each knot
 #'     are re-estimated with the data of both adjacent segments (block Gauss-Seidel
-#'     algorithm, knots \eqn{0, \ldots, N} then \eqn{N, \ldots, 0} at each aller-retour),
+#'     algorithm, knots \eqn{0, \ldots, N} then \eqn{N, \ldots, 0} at each sweep),
 #'     which converges to the least squares estimator of the \eqn{C^1} cubic splines
 #'     (\code{method = "bspline", degree = 3, smoothness = 1}). With
 #'     \code{update = "one-sided"} (original version of the thesis), each knot is estimated
 #'     with the data of a single adjacent segment; the iterations then do not converge.}
-#'   \item{\code{"sequential"}}{(thesis, "sans fonctions de base", class \code{Splines_H}):
-#'     cubic polynomials in the power basis estimated segment after segment, the value
-#'     and the derivative at the knot shared with the previous (ALLER) or the next
-#'     (RETOUR) segment being imposed (\eqn{6 \times 6} systems). With
+#'   \item{\code{"sequential"}}{cubic polynomials in the power basis estimated segment after segment, the value
+#'     and the derivative at the knot shared with the previous (forward sweep) or the next
+#'     (backward sweep) segment being imposed (\eqn{6 \times 6} systems). With
 #'     \code{update = "two-sided"}, the two segments adjacent to each knot are re-estimated
 #'     jointly (same algorithm as the two-sided Hermite version, in the power basis).}
-#'   \item{\code{"bspline"}}{(new) penalized least squares in the B-spline basis of the
+#'   \item{\code{"bspline"}}{penalized least squares in the B-spline basis of the
 #'     splines of degree \eqn{d} and smoothness \eqn{C^r}:
 #'     \eqn{\Theta(u) = (G_u + \lambda P)^{-1} R_u}, where \eqn{G_u} is the Gram matrix of
 #'     the B-splines, \eqn{R_u} the cross products with the indicators and \eqn{P} the
 #'     difference penalty of order \code{pen.order} (P-splines). With \eqn{\lambda = 0}
 #'     and \eqn{r = d-1}, this is the same estimator as \code{"global"}, computed in a
 #'     well conditioned basis. Rows sum to one.}
-#'   \item{\code{"em"}}{(new) maximum likelihood under the constraints that the B-spline
+#'   \item{\code{"em"}}{maximum likelihood under the constraints that the B-spline
 #'     coefficient matrices \eqn{\Theta_j} are stochastic: since the B-splines are
 #'     non-negative and sum to one, \eqn{\Pi_{t/n} = \sum_j B_j(t/n) \Theta_j} is then a
 #'     mixture of stochastic matrices, hence always a transition matrix. EM algorithm.}
-#'   \item{\code{"softmax"}}{(new) penalized maximum likelihood with a multinomial
+#'   \item{\code{"softmax"}}{penalized maximum likelihood with a multinomial
 #'     logistic link: \eqn{\Pi_{t/n}(u, \cdot) = \mathrm{softmax}(\sum_j B_j(t/n)
 #'     \beta_j(u, \cdot))} (last state as reference), penalty
 #'     \eqn{\lambda/2 \sum_v \beta_{\cdot v}' P \beta_{\cdot v}}. Newton-Raphson.}
 #' }
 #' For the least squares estimators (identity link), negative entries of the
 #' estimated \eqn{\Pi_{t/n}} are set to zero and the rows renormalized when the
-#' transition matrices are used (as in DRIMM); see \code{\link{getTransitionMatrix}}.
+#' transition matrices are used; see \code{\link{transition_matrix}}.
 #'
 #' Several sequences (same conventions as \code{drimmR::fitdmm} and \code{gdrimmR::fitgdmm}).
 #' The sequence \eqn{h}, \eqn{X_0, \ldots, X_{m_h}}, is the beginning (or the whole) of a
@@ -83,14 +81,14 @@
 #'     c(n_1, ..., n_H)}.}
 #' }
 #' In each setting, the sequences are combined by \code{fit.method}: \code{"sum"} (default)
-#' sums the criteria over the sequences (DRIMM option \code{-ss}); \code{"mean"} fits each
-#' sequence alone (with its size \eqn{n_h}) and averages the coefficients of the splines
-#' (DRIMM option \code{-sm}): mean of the transition matrices for the identity link, mean on
+#' sums the criteria over the sequences; \code{"mean"} fits each
+#' sequence alone (with its size \eqn{n_h}) and averages the coefficients of the splines:
+#' mean of the transition matrices for the identity link, mean on
 #' the logit scale for \code{"softmax"}; each sequence must then be long enough to be fitted
 #' alone, and \code{npar} is the mean of the numbers of parameters of the fits. For instance,
 #' \code{fit.method = "sum", positions = "relative"} estimates the model of the setting (b3)
 #' from all the sequences at once. The fitted model has the length \eqn{n = \max_h n_h};
-#' \code{logLik()}, \code{cvsdmm()} and \code{bootsdmm()} use the size \eqn{n_h} of each
+#' \code{logLik()}, \code{cv_sdmm()} and \code{boot_sdmm()} use the size \eqn{n_h} of each
 #' sequence (with one size per sequence, \code{logLik()} needs the sequences used for the fit,
 #' in the same order).
 #'
@@ -107,22 +105,21 @@
 #'   (default \eqn{d - 1}; \eqn{-1} gives independent polynomials on the segments).
 #' @param lambda Penalty parameter (\code{"bspline"} and \code{"softmax"}).
 #' @param pen.order Order of the difference penalty.
-#' @param nar Number of "allers et retours" (\code{"hermite"}, \code{"sequential"}).
+#' @param nar Number of back-and-forth sweeps (\code{"hermite"}, \code{"sequential"}).
 #' @param update For \code{"hermite"} and \code{"sequential"}: \code{"two-sided"} (default; each
-#'   knot is re-estimated with its two adjacent segments, block Gauss-Seidel algorithm, as in
-#'   DRIMM 2.7), or \code{"one-sided"} (original version of the thesis, one adjacent
+#'   knot is re-estimated with its two adjacent segments, block Gauss-Seidel algorithm), or \code{"one-sided"} (original version, one adjacent
 #'   segment; this version does not converge and is kept for comparison only).
 #' @param init.estim Initial law, i.e., law of the word \eqn{X_0 \cdots X_{k-1}} of the first
 #'   \eqn{k} letters, as in \code{drimmR}: \code{"stationary"} (default: stationary law, on the
 #'   words of length \eqn{k}, of \eqn{\Pi_{(k-1)/n}}, the transition matrix at the position of
-#'   the last letter of the word, as in \code{drimmR} and DRIMM), \code{"mle"} (frequencies of the
+#'   the last letter of the word, as in \code{drimmR}), \code{"mle"} (frequencies of the
 #'   first \eqn{k}-words of the sequences; a Dirac mass for a single sequence), \code{"freq"}
 #'   (frequencies of all the \eqn{k}-words), \code{"prod"} (product of the frequencies of the
 #'   letters), \code{"unif"} or a probability vector of length \eqn{|E|^k} (words in the order of
 #'   \code{states}, last letter varying fastest).
 #' @param subset Optional logical vector, one value per transition (transitions \eqn{X_{t-k}
 #'   \cdots X_{t-1} \to X_t}, \eqn{t = k, \ldots, n}, of the sequences in turn): only the
-#'   transitions with \code{TRUE} are used for the estimation (used by \code{\link{cvsdmm}}).
+#'   transitions with \code{TRUE} are used for the estimation (used by \code{\link{cv_sdmm}}).
 #' @param positions \code{"absolute"} (default for \code{fit.method = "sum"}) or
 #'   \code{"relative"} (default for \code{fit.method = "mean"}): normalization of the
 #'   positions of several sequences of different lengths. Ignored if \code{model.size} is
@@ -148,7 +145,7 @@
 #'   (\code{"absolute"}, \code{"relative"} or \code{"given"}), \code{model.sizes} (sizes
 #'   \eqn{n_h}), \code{fit.method} and \code{seqlengths} (lengths of the sequences), \code{rss} (least squares criterion: residual
 #'   sum of squares of the indicators of the observed states), \code{ntrans} (number of
-#'   transitions) and \code{gcv} (generalized cross-validation, see \code{\link{selectsdmm}}).
+#'   transitions) and \code{gcv} (generalized cross-validation, see \code{\link{select_sdmm}}).
 #' @author Nicolas Vergne
 #' @references
 #' \insertRef{Ver08}{sdrimmR}
@@ -156,35 +153,35 @@
 #' \insertRef{VergneThese}{sdrimmR}
 #'
 #' \insertRef{EilersMarx1996}{sdrimmR}
-#' @seealso \code{\link{selectsdmm}}, \code{\link{getTransitionMatrix}},
-#'   \code{\link{plot.sdmm}}, \code{\link{readDrimm}}
+#' @seealso \code{\link{select_sdmm}}, \code{\link{transition_matrix}},
+#'   \code{\link{plot.sdmm}}
 #' @export
 #' @examples
 #' data(lambda)
 #' x <- lambda[1:10001]
-#' m1 <- fitsdmm(x, order = 1, states = c("a", "c", "g", "t"), N = 4, method = "global")
-#' m2 <- fitsdmm(x, order = 1, states = c("a", "c", "g", "t"), N = 4, method = "bspline")
-#' max(abs(getTransitionMatrix(m1, 5000) - getTransitionMatrix(m2, 5000)))
-#' m3 <- fitsdmm(x, order = 1, states = c("a", "c", "g", "t"), N = 8, method = "softmax",
+#' m1 <- fit_sdmm(x, order = 1, states = c("a", "c", "g", "t"), N = 4, method = "global")
+#' m2 <- fit_sdmm(x, order = 1, states = c("a", "c", "g", "t"), N = 4, method = "bspline")
+#' max(abs(transition_matrix(m1, 5000) - transition_matrix(m2, 5000)))
+#' m3 <- fit_sdmm(x, order = 1, states = c("a", "c", "g", "t"), N = 8, method = "softmax",
 #'               lambda = 10)
 #' m3
 #' ## two sequences of different lengths on a common relative scale
-#' m4 <- fitsdmm(list(lambda[1:8001], lambda[20001:24001]), 1, c("a", "c", "g", "t"),
+#' m4 <- fit_sdmm(list(lambda[1:8001], lambda[20001:24001]), 1, c("a", "c", "g", "t"),
 #'               N = 2, positions = "relative")
 #' m4$seqlengths
 #' ## settings (b1) to (b4) for two sequences of lengths 3001 and 2001 (see Details)
 #' x1 <- lambda[1:3001]; x2 <- lambda[5001:7001]
 #' E <- c("a", "c", "g", "t")
-#' m_abs  <- fitsdmm(list(x1, x2), 1, E, N = 2)                         # (b2) n = 3000
-#' m_rel  <- fitsdmm(list(x1, x2), 1, E, N = 2, positions = "relative") # (b3)
-#' m_mean <- fitsdmm(list(x1, x2), 1, E, N = 2, fit.method = "mean")   # (b3), mean
-#' m_big  <- fitsdmm(list(x1, x2), 1, E, N = 2, model.size = 6000)     # (b2) n = 6000
-#' m_b4   <- fitsdmm(list(x1, x2), 1, E, N = 2, model.size = c(4000, 2500))  # (b4)
+#' m_abs  <- fit_sdmm(list(x1, x2), 1, E, N = 2)                         # (b2) n = 3000
+#' m_rel  <- fit_sdmm(list(x1, x2), 1, E, N = 2, positions = "relative") # (b3)
+#' m_mean <- fit_sdmm(list(x1, x2), 1, E, N = 2, fit.method = "mean")   # (b3), mean
+#' m_big  <- fit_sdmm(list(x1, x2), 1, E, N = 2, model.size = 6000)     # (b2) n = 6000
+#' m_b4   <- fit_sdmm(list(x1, x2), 1, E, N = 2, model.size = c(4000, 2500))  # (b4)
 #' m_b4$model.sizes
 #' sapply(list(absolute = m_abs, relative = m_rel, mean = m_mean, n6000 = m_big, b4 = m_b4),
-#'        function(m) getTransitionMatrix(m, pos = 0)["a", "a"])
+#'        function(m) transition_matrix(m, pos = 0)["a", "a"])
 #' logLik(m_b4, list(x1, x2))
-fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
+fit_sdmm <- function(sequences, order, states, N = 4, degree = 3,
                     method = c("bspline", "global", "hermite", "sequential", "em", "softmax"),
                     knots = NULL, smoothness = degree - 1, lambda = 0, pen.order = 2,
                     nar = 10, update = c("two-sided", "one-sided"),
@@ -204,7 +201,10 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
   sequences <- .check_sequences(sequences, states)
   if (!.is_valid_integer(order) || order < 0) stop("'order' must be a non-negative integer")
   if (!.is_valid_integer(degree) || degree < 0) stop("'degree' must be a non-negative integer")
-  if (!is.numeric(lambda) || length(lambda) != 1 || lambda < 0) stop("'lambda' must be >= 0")
+  if (!is.numeric(lambda) || length(lambda) != 1 || !is.finite(lambda) || lambda < 0)
+    stop("'lambda' must be a finite number >= 0")
+  if (!.is_valid_integer(nar) || nar < 1 || nar > 1e5)
+    stop("'nar' must be a positive integer (at most 1e5)")
   ctrl <- utils::modifyList(list(maxit = 1000L, tol = 1e-9), control)
   force(smoothness)
   s <- length(states)
@@ -219,6 +219,10 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
     return(.fit_mean_sdmm(cl, sequences, order, states, N, degree, method, knots, smoothness,
                           lambda, pen.order, nar, update, init.estim, subset, ctrl, sizes,
                           positions, positions.arg, model.size))
+  ntot <- sum(lengths(sequences))
+  if (is.null(knots) && .is_valid_integer(N) && N > ntot)
+    stop("Too many segments: N must be at most the number of states of the sequences (", ntot, ")")
+  if (degree >= ntot) stop("'degree' is too high for sequences of ", ntot, " states")
   alpha <- .make_knots(N, knots)
   N <- length(alpha) - 1L
   if (method %in% c("hermite", "sequential")) {
@@ -356,12 +360,12 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
   ## law of the first k letters
   if (order > 0) {
     if (identical(init.estim, "stationary")) {
-      model$init.estim <- getStationaryLaw(model, order - 1L)
+      model$init.estim <- stationary_law(model, order - 1L)
     } else {
       model$init.estim <- .init_law(init.estim, sequences, model$states, order)
     }
   }
-  ## log-likelihood of the initial k-words (as in drimmR and DRIMM)
+  ## log-likelihood of the initial k-words (as in drimmR)
   model$loglik <- model$loglik + sum(.init_loglik(model, sequences))
   model
 }
@@ -380,14 +384,14 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
   dat$t / pmax(sizes[dat$seq], 1L)
 }
 
-## Sizes n_h of the chains of the sequences, from 'positions' and 'model.size' of fitsdmm()
+## Sizes n_h of the chains of the sequences, from 'positions' and 'model.size' of fit_sdmm()
 .model_sizes <- function(sequences, positions, model.size) {
   own <- lengths(sequences) - 1L
   H <- length(sequences)
   if (is.null(model.size))
     return(if (positions == "relative") pmax(own, 1L) else rep(max(own), H))
-  if (!is.numeric(model.size) || anyNA(model.size) || any(model.size < 1) ||
-      any(model.size != round(model.size)))
+  if (!is.numeric(model.size) || any(!is.finite(model.size)) || any(model.size < 1) ||
+      any(model.size != round(model.size)) || any(model.size > .Machine$integer.max))
     stop("'model.size' must be a positive integer or a vector of positive integers")
   if (!(length(model.size) %in% c(1L, H)))
     stop("'model.size' must be one integer (size n common to all the sequences) or one ",
@@ -426,7 +430,7 @@ fitsdmm <- function(sequences, order, states, N = 4, degree = 3,
   if (!is.null(subset) && (!is.logical(subset) || length(subset) != nrow(dat)))
     stop("'subset' must be a logical vector with one value per transition (", nrow(dat), ")")
   fits <- lapply(seq_len(H), function(h) tryCatch(
-    fitsdmm(sequences[h], order, states, N = N, degree = degree, method = method,
+    fit_sdmm(sequences[h], order, states, N = N, degree = degree, method = method,
             knots = knots, smoothness = smoothness, lambda = lambda, pen.order = pen.order,
             nar = nar, update = update,
             init.estim = if (is.numeric(init.estim)) init.estim else "unif",

@@ -9,6 +9,7 @@
     return(c(0, knots, 1))
   }
   if (!.is_valid_integer(N) || N < 1) stop("N (number of segments) must be a positive integer")
+  if (N > 1e7) stop("N (number of segments) must be at most 1e7")
   (0:N) / N
 }
 
@@ -29,7 +30,7 @@
   pmin(findInterval(x, alpha, rightmost.closed = TRUE), N) - 1L
 }
 
-## Power basis by segment (thesis, DRIMM classes Splines_M / Splines_H):
+## Power basis by segment:
 ## on segment i, columns i(d+1) + j = x^j, j = 0..d
 .power_design <- function(x, alpha, degree) {
   N <- length(alpha) - 1L
@@ -66,9 +67,9 @@
 }
 
 
-#' Spline basis functions
+#' Spline Basis Functions
 #'
-#' @description Evaluates the basis functions used by \code{\link{fitsdmm}} at the
+#' @description Evaluates the basis functions used by \code{\link{fit_sdmm}} at the
 #'   normalized positions \code{x = t/n}.
 #'
 #' @details Three bases of the space of piecewise polynomials of degree \eqn{d} on the
@@ -79,7 +80,7 @@
 #'     \eqn{d - 1}): each interior knot is repeated \eqn{d - r} times and the
 #'     dimension of the space is \eqn{d + 1 + (N-1)(d-r)}; with \eqn{r = d - 1},
 #'     \eqn{N + d}. The B-splines are non-negative and sum to one.}
-#'   \item{\code{"power"}:}{the basis of the thesis (method \code{"global"}): on the
+#'   \item{\code{"power"}:}{the basis of the method \code{"global"}: on the
 #'     segment \eqn{i}, the monomials \eqn{x^j}, \eqn{j = 0, \ldots, d}
 #'     (\eqn{N(d+1)} functions, the continuity being imposed by constraints).}
 #'   \item{\code{"hermite"}:}{cubic Hermite basis (method \code{"hermite"}): two
@@ -99,15 +100,19 @@
 #' @export
 #' @examples
 #' x <- seq(0, 1, length.out = 201)
-#' B <- splineBasis(x, N = 4, degree = 3)
+#' B <- spline_basis(x, N = 4, degree = 3)
 #' matplot(x, B, type = "l", lty = 1)
 #' rowSums(B)[1:5]
-splineBasis <- function(x, N = 4, degree = 3, type = c("bspline", "power", "hermite"),
+spline_basis <- function(x, N = 4, degree = 3, type = c("bspline", "power", "hermite"),
                         knots = NULL, smoothness = degree - 1) {
   type <- match.arg(type)
+  if (!is.numeric(x) || any(!is.finite(x)) || any(x < 0 | x > 1))
+    stop("'x' must be a numeric vector of values in [0, 1]")
+  if (!.is_valid_integer(degree) || degree < 0) stop("'degree' must be a non-negative integer")
   alpha <- .make_knots(N, knots)
   if (type == "hermite") degree <- 3
-  if (smoothness < -1 || smoothness > degree - 1) stop("smoothness must be in -1, ..., degree - 1")
+  if (!.is_valid_integer(smoothness) || smoothness < -1 || smoothness > degree - 1)
+    stop("'smoothness' must be an integer in -1, ..., degree - 1")
   basis <- list(type = type, alpha = alpha, degree = degree, smoothness = smoothness)
   B <- .design(basis, x)
   colnames(B) <- .basis_names(basis)

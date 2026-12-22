@@ -3,61 +3,59 @@
 \name{logLik.sdmm}
 \alias{logLik.sdmm}
 \alias{logLik.fdmm}
-\alias{AIC.sdmm}
-\alias{BIC.sdmm}
 \alias{nobs.sdmm}
-\title{Log-likelihood and information criteria}
+\title{Log-Likelihood and Information Criteria}
 \usage{
 \method{logLik}{sdmm}(object, sequences = NULL, ...)
 
 \method{logLik}{fdmm}(object, sequences = NULL, ...)
 
-\method{AIC}{sdmm}(object, ..., k = 2)
-
-\method{BIC}{sdmm}(object, ...)
-
 \method{nobs}{sdmm}(object, ...)
 }
 \arguments{
-\item{object}{An object of class \code{sdmm} (or \code{fdmm} for \code{logLik}).}
+\item{object}{An object of class \code{sdmm} or \code{fdmm}.}
 
 \item{sequences}{Optional: a character vector or a list of character vectors. If missing,
 the training sequences of a fitted model.}
 
-\item{...}{For \code{AIC} and \code{BIC}: \code{sequences} (by name or as the second
-argument), or other fitted models, which gives the usual table of \code{stats::AIC}.}
-
-\item{k}{Penalty per parameter of \code{AIC} (default 2).}
+\item{...}{Not used.}
 }
 \value{
 \code{logLik}: an object of class \code{"logLik"} with attributes \code{df},
   \code{nobs} and, when \code{sequences} is given, \code{by.sequence} (one value per
-  sequence). \code{AIC}, \code{BIC}: a number. \code{nobs}: the number of states of the
-  training sequences.
+  sequence). \code{nobs}: the number of states of the training sequences.
 }
 \description{
-Methods of the generic functions \code{logLik}, \code{AIC}, \code{BIC} and
-  \code{nobs} of the package \pkg{stats}. Without \code{sequences}, \code{logLik(object)}
-  is the log-likelihood of the fitted model on its training sequences; with \code{sequences},
-  the log-likelihood of any sequences under the model (e.g., new or simulated sequences):
+Methods of the generic functions \code{logLik} and \code{nobs} of the
+  package \pkg{stats}. Without \code{sequences}, \code{logLik(object)} is the
+  log-likelihood of the fitted model on its training sequences; with \code{sequences}, the
+  log-likelihood of any sequences under any model, fitted or built by \code{\link{sdmm}} or
+  \code{\link{fdmm}} (e.g., new or simulated sequences):
   \deqn{\ell = \log \mu(X_0 \cdots X_{k-1}) + \sum_{t=k}^{n} \log \Pi_{t/n}(X_{t-k} \cdots X_{t-1}, X_t),}
   summed over the sequences, where \eqn{\mu} is the initial law of the model
-  (\code{init.estim}), as in \pkg{drimmR} and DRIMM. The parameters of the initial law are
+  (\code{init.estim}), as in \pkg{drimmR}. The parameters of the initial law are
   not counted (with \code{init.estim = "stationary"}, the default, there are none).
-  \eqn{AIC = -2\ell + 2p} and \eqn{BIC = -2\ell + p \log(N)}, where \eqn{p} is the number of
-  free parameters (effective number for the penalized estimators) and \eqn{N} the number of
-  states of the sequences (\code{nobs}).
+}
+\details{
+The returned object has the class \code{"logLik"}, so the functions
+  \code{AIC} and \code{BIC} of \pkg{stats} apply directly: \code{AIC(m)}, \code{BIC(m)}
+  for the training sequences, \code{AIC(m1, m2)} for a table of several fitted models, and
+  \code{AIC(logLik(m, sequences = x))}, \code{BIC(logLik(m, sequences = x))} for any
+  sequences \code{x}. Then \eqn{AIC = -2\ell + 2p} and \eqn{BIC = -2\ell + p \log(N)}, where
+  \eqn{p} is the number of free parameters (effective number for the penalized estimators;
+  \code{NA} for a model given by a function, \code{\link{fdmm}}) and \eqn{N} the number
+  of states of the sequences.
 }
 \examples{
 data(lambda)
 E <- c("a", "c", "g", "t")
-m <- fitsdmm(lambda[1:5001], 1, E, N = 2)
+m <- fit_sdmm(lambda[1:5001], 1, E, N = 2)
 logLik(m)                      # training sequence
 AIC(m); BIC(m)
 x <- simulate(m, seed = 1)
 logLik(m, x)                   # another sequence
-BIC(m, sequences = x)
+BIC(logLik(m, sequences = x))
 ll <- logLik(m, list(lambda[1:5001], x))
 attr(ll, "by.sequence")        # one value per sequence
-AIC(m, fitsdmm(lambda[1:5001], 1, E, N = 4))   # comparison of fitted models
+AIC(m, fit_sdmm(lambda[1:5001], 1, E, N = 4))   # comparison of fitted models
 }
