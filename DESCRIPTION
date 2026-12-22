@@ -14,15 +14,15 @@ Description: Estimation, simulation and comparison of drifting Markov models
     Six estimators are implemented in C++: least squares in closed form
     (B-spline or power basis), least squares for cubic splines with a
     continuous first derivative by block updates along the segments
-    ("allers et retours", Hermite or power basis), penalized least squares
+    (back-and-forth sweeps, Hermite or power basis), penalized least squares
     (P-splines), maximum likelihood with stochastic B-spline coefficients
     (EM algorithm) and penalized maximum likelihood with a multinomial
-    logistic link. Model selection, simulation, parametric bootstrap
-    confidence bands, log-likelihood, information criteria, stationary and
-    marginal laws and relative positions for sequences of different lengths
-    are also available. Polynomial
-    drifting Markov models are described in
-    Vergne, N. (2008) <doi:10.2202/1544-6115.1326>.
+    logistic link. Model selection, blocked cross-validation, simulation,
+    parametric bootstrap confidence bands, log-likelihood, information
+    criteria, stationary and marginal laws and relative positions for
+    sequences of different lengths are also available. Polynomial drifting
+    Markov models are described in Vergne, N. (2008)
+    <doi:10.2202/1544-6115.1326>.
 License: GPL-3
 URL: https://github.com/nicolasv-dev/sdrimmR
 BugReports: https://github.com/nicolasv-dev/sdrimmR/issues

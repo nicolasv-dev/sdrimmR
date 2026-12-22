@@ -23,15 +23,15 @@ stationary_law(b, 24000)
 fits <- list(
   global     = fit_sdmm(lambda, 1, E, N = 4, method = "global"),      # SpM, Lagrange multipliers
   bspline    = b,                                                    # SpM, B-spline basis
-  hermite    = fit_sdmm(lambda, 1, E, N = 4, method = "hermite"),     # Spl, allers et retours
-  sequential = fit_sdmm(lambda, 1, E, N = 4, method = "sequential"),  # SpH, allers et retours
+  hermite    = fit_sdmm(lambda, 1, E, N = 4, method = "hermite"),     # Spl, back-and-forth sweeps
+  sequential = fit_sdmm(lambda, 1, E, N = 4, method = "sequential"),  # SpH, back-and-forth sweeps
   em         = fit_sdmm(lambda, 1, E, N = 4, method = "em"),          # maximum likelihood
   softmax    = fit_sdmm(lambda, 1, E, N = 20, method = "softmax", lambda = 100))  # P-spline ML
 sapply(fits, function(m) c(loglik = m$loglik, npar = m$npar, AIC = AIC(m), BIC = BIC(m)))
 
 ## least squares in two bases: the same estimator
 pi_distance(fits$global, fits$bspline)$mean
-## C^1 cubic splines: the two-sided allers et retours converge to the least squares estimator
+## C^1 cubic splines: the two-sided back-and-forth sweeps converge to the least squares estimator
 c1 <- fit_sdmm(lambda, 1, E, N = 4, method = "bspline", smoothness = 1)
 pi_distance(fits$hermite, c1)$mean
 pi_distance(fits$sequential, c1)$mean

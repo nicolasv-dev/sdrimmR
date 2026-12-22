@@ -17,5 +17,3 @@ src/*.dll
 *.synctex.gz
 *.fls
 *.fdb_latexmk
-# exemple de fichier DRIMM fourni avec le package
-!inst/extdata/*.out
