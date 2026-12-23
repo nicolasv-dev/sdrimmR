@@ -28,8 +28,9 @@ $\Pi_x$ is a polynomial of degree $d$ on each segment, and the pieces are glued 
 the derivatives of order $0, \ldots, r$ at the knots ($r = d-1$ by default). The spline space has
 dimension $p = d + 1 + (N-1)(d-r)$ ($N + d$ by default) and, in any basis $B_1, \ldots, B_p$,
 $$\Pi_x = \sum_{j=1}^{p} B_j(x)\, \Theta_j .$$
-With $N = 1$ the polynomial DMM is recovered; with $d = 0$, the chain is homogeneous on each
-segment.
+With $N = 1$ the polynomial DMM is recovered (its least squares estimator is computed in an
+orthonormal Legendre basis, well conditioned for any degree); with $d = 0$, the chain is
+homogeneous on each segment.
 
 These **matrix splines** define a new family of drifting Markov models, of any order and on any
 finite alphabet. In the B-spline basis, the functions $B_j$ are non-negative, sum to one and
@@ -181,7 +182,7 @@ penalty (selected by AIC), a spline DMM follows the local peaks of the compositi
 lambda, which the polynomial DMM smooths out:
 
 ```{r peaks, fig.height = 6.5, fig.width = 9, out.width = "100%"}
-p5 <- fit_sdmm(lambda, 1, E, N = 1, degree = 5, method = "global")
+p5 <- fit_sdmm(lambda, 1, E, N = 1, degree = 5)
 sp <- fit_sdmm(lambda, 1, E, N = 80, method = "softmax", lambda = 10)
 c(polynomial = AIC(p5), spline = AIC(sp))
 plot(sp, sequences = lambda, window = 2000,

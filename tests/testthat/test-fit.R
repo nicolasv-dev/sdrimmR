@@ -44,6 +44,32 @@ test_that("N = 1 gives the polynomial DMM and degree 0 the homogeneous chain", {
   ## (the conventions for the positions of drimmR and sdrimmR may differ by one)
 })
 
+test_that("polynomial DMMs are computed in the Legendre basis, well conditioned for any degree", {
+  u <- (seq_len(4000) - 0.5) / 4000                     # midpoint rule on [0, 1]
+  L <- spline_basis(u, degree = 6, type = "legendre")
+  expect_lt(max(abs(crossprod(L) / length(u) - diag(7))), 1e-4)  # orthonormal on [0, 1]
+  for (d in c(1, 3, 6)) {
+    l <- fit_sdmm(x, 1, E, N = 1, degree = d)
+    g <- fit_sdmm(x, 1, E, N = 1, degree = d, method = "global")
+    expect_equal(l$basis$type, "legendre")
+    expect_lt(pi_distance(l, g)$mean, 1e-12)        # same estimator as the power basis
+    expect_identical(l$npar, g$npar)
+  }
+  for (d in c(20, 40)) {
+    l <- fit_sdmm(x, 1, E, N = 1, degree = d)
+    expect_gt(min(l$rcond), 0.01)
+    A <- sdrimmR:::.trans_array(l, c(0, 1500, 3000, 6000), raw = TRUE)
+    expect_equal(apply(A, c(1, 2), sum), matrix(1, 4, 4), tolerance = 1e-12)
+  }
+  l <- fit_sdmm(x, 1, E, N = 1, degree = 20)
+  expect_equal(rowSums(state_probabilities(l)), rep(1, 6001), tolerance = 1e-10)
+  expect_true(is.finite(as.numeric(logLik(l))))
+  expect_length(simulate(l, seed = 1, sequence_size = 500), 500)
+  ## with a penalty, the B-spline (Bernstein) basis is kept
+  expect_equal(fit_sdmm(x, 1, E, N = 1, degree = 5, lambda = 1)$basis$type, "bspline")
+  expect_warning(fit_sdmm(x, 1, E, N = 1, degree = 30, method = "global"), "ill-conditioned")
+})
+
 test_that("two-sided Hermite back-and-forth sweeps converge to the C1 least squares", {
   h <- fit_sdmm(x, 1, E, N = 3, method = "hermite", nar = 300, update = "two-sided")
   b <- fit_sdmm(x, 1, E, N = 3, degree = 3, smoothness = 1, method = "bspline")

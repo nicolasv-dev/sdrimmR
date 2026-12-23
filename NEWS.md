@@ -1,3 +1,14 @@
+# sdrimmR 0.3.1
+
+* Polynomial DMMs (`N = 1`, no penalty) fitted by least squares (`method = "bspline"`, the
+  default) are computed in the orthonormal shifted Legendre basis (new basis type
+  `"legendre"`, also available in `spline_basis()`): the estimator is unchanged, but its
+  linear system is well conditioned for any degree. In the power basis (`method = "global"`)
+  and in the Bernstein basis, it becomes ill conditioned beyond a degree of about 10, and the
+  rows of the estimated transition matrices no longer sum exactly to one.
+* `method = "global"` warns when its linear system is ill conditioned.
+* The number of parameters `npar` of an unpenalized least squares fit is a whole number.
+
 # sdrimmR 0.3.0
 
 * Consistent snake_case function names, as in `drimmR` (>= 1.2.1): `fit_sdmm()`,

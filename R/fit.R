@@ -45,7 +45,12 @@
 #'     the B-splines, \eqn{R_u} the cross products with the indicators and \eqn{P} the
 #'     difference penalty of order \code{pen.order} (P-splines). With \eqn{\lambda = 0}
 #'     and \eqn{r = d-1}, this is the same estimator as \code{"global"}, computed in a
-#'     well conditioned basis. Rows sum to one.}
+#'     well conditioned basis. Rows sum to one. For a polynomial DMM (\eqn{N = 1}) without
+#'     penalty, the estimator is computed in the orthonormal shifted Legendre basis
+#'     (\code{basis$type} is then \code{"legendre"}): the least squares system is well
+#'     conditioned for any degree, whereas it becomes ill conditioned in the power and
+#'     Bernstein bases beyond a degree of about 10. The B-spline basis, being local, stays
+#'     well conditioned for any number of segments.}
 #'   \item{\code{"em"}}{maximum likelihood under the constraints that the B-spline
 #'     coefficient matrices \eqn{\Theta_j} are stochastic: since the B-splines are
 #'     non-negative and sum to one, \eqn{\Pi_{t/n} = \sum_j B_j(t/n) \Theta_j} is then a
@@ -261,12 +266,20 @@ fit_sdmm <- function(sequences, order, states, N = 4, degree = 3,
                                                smoothness = smoothness),
                   hermite = list(type = "hermite", alpha = alpha, degree = 3L, smoothness = 1L),
                   list(type = "bspline", alpha = alpha, degree = degree, smoothness = smoothness))
+  ## polynomial DMM (one segment, no penalty): same estimator, computed in the orthonormal
+  ## Legendre basis, whose least squares system is well conditioned for any degree
+  legendre <- method == "bspline" && N == 1L && lambda == 0
+  if (legendre) basis$type <- "legendre"
   pdim <- .spline_dim(N, degree, smoothness)
 
   if (method == "global") {
     res <- cpp_global_power(cc, yy, x, alpha, degree, nctx, s)
     coef <- res$coef
     rcond <- res$rcond
+    if (any(rcond < 1e-10))
+      warning("Method 'global': ill-conditioned system (reciprocal condition number ",
+              signif(min(rcond), 2), "), the estimates may be inaccurate; ",
+              "use method = \"bspline\" (B-splines, or Legendre polynomials for N = 1)")
     npar <- nctx * (s - 1) * pdim
   } else if (method == "hermite") {
     res <- cpp_hermite(cc, yy, x, alpha, nctx, s, as.integer(nar),
@@ -287,12 +300,14 @@ fit_sdmm <- function(sequences, order, states, N = 4, degree = 3,
     p <- if (is.null(D)) pdim else ncol(D)
     P <- .penalty_matrix(p, pen.order)
     if (method == "bspline") {
-      st <- cpp_ls_stats_local(cc, yy, x, .full_knots(alpha, degree, smoothness), degree + 1L, nctx, s)
+      st <- if (legendre) cpp_ls_stats_legendre(cc, yy, x, degree, nctx, s)
+            else cpp_ls_stats_local(cc, yy, x, .full_knots(alpha, degree, smoothness), degree + 1L, nctx, s)
       sol <- cpp_ls_solve(st$G, st$R, P, lambda)
       coef <- sol$theta
       rcond <- sol$rcond
       edf <- sol$edf
       npar <- (s - 1) * sum(edf)
+      if (lambda == 0) npar <- round(npar)
     } else if (method == "em") {
       if (lambda > 0) warning("'lambda' is not used by method 'em'")
       st <- cpp_ls_stats(cc, yy, D, nctx, s)

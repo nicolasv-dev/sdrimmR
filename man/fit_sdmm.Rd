@@ -165,7 +165,12 @@ All criteria decouple over the contexts \eqn{u}. The estimators are:
     the B-splines, \eqn{R_u} the cross products with the indicators and \eqn{P} the
     difference penalty of order \code{pen.order} (P-splines). With \eqn{\lambda = 0}
     and \eqn{r = d-1}, this is the same estimator as \code{"global"}, computed in a
-    well conditioned basis. Rows sum to one.}
+    well conditioned basis. Rows sum to one. For a polynomial DMM (\eqn{N = 1}) without
+    penalty, the estimator is computed in the orthonormal shifted Legendre basis
+    (\code{basis$type} is then \code{"legendre"}): the least squares system is well
+    conditioned for any degree, whereas it becomes ill conditioned in the power and
+    Bernstein bases beyond a degree of about 10. The B-spline basis, being local, stays
+    well conditioned for any number of segments.}
   \item{\code{"em"}}{maximum likelihood under the constraints that the B-spline
     coefficient matrices \eqn{\Theta_j} are stochastic: since the B-splines are
     non-negative and sum to one, \eqn{\Pi_{t/n} = \sum_j B_j(t/n) \Theta_j} is then a

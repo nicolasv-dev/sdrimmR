@@ -205,6 +205,37 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// cpp_ls_stats_legendre
+List cpp_ls_stats_legendre(IntegerVector ctx, IntegerVector y, NumericVector x, int degree, int nctx, int s);
+RcppExport SEXP _sdrimmR_cpp_ls_stats_legendre(SEXP ctxSEXP, SEXP ySEXP, SEXP xSEXP, SEXP degreeSEXP, SEXP nctxSEXP, SEXP sSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< IntegerVector >::type ctx(ctxSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type y(ySEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type x(xSEXP);
+    Rcpp::traits::input_parameter< int >::type degree(degreeSEXP);
+    Rcpp::traits::input_parameter< int >::type nctx(nctxSEXP);
+    Rcpp::traits::input_parameter< int >::type s(sSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_ls_stats_legendre(ctx, y, x, degree, nctx, s));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_rows_legendre
+NumericMatrix cpp_rows_legendre(NumericVector x, IntegerVector ctx, int degree, const arma::cube& coef, bool softmax);
+RcppExport SEXP _sdrimmR_cpp_rows_legendre(SEXP xSEXP, SEXP ctxSEXP, SEXP degreeSEXP, SEXP coefSEXP, SEXP softmaxSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type x(xSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type ctx(ctxSEXP);
+    Rcpp::traits::input_parameter< int >::type degree(degreeSEXP);
+    Rcpp::traits::input_parameter< const arma::cube& >::type coef(coefSEXP);
+    Rcpp::traits::input_parameter< bool >::type softmax(softmaxSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_rows_legendre(x, ctx, degree, coef, softmax));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_sdrimmR_cpp_ls_stats", (DL_FUNC) &_sdrimmR_cpp_ls_stats, 5},
@@ -219,6 +250,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_sdrimmR_cpp_marginals", (DL_FUNC) &_sdrimmR_cpp_marginals, 6},
     {"_sdrimmR_cpp_ls_stats_local", (DL_FUNC) &_sdrimmR_cpp_ls_stats_local, 7},
     {"_sdrimmR_cpp_rows_local", (DL_FUNC) &_sdrimmR_cpp_rows_local, 6},
+    {"_sdrimmR_cpp_ls_stats_legendre", (DL_FUNC) &_sdrimmR_cpp_ls_stats_legendre, 6},
+    {"_sdrimmR_cpp_rows_legendre", (DL_FUNC) &_sdrimmR_cpp_rows_legendre, 5},
     {NULL, NULL, 0}
 };
 

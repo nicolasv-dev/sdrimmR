@@ -40,6 +40,16 @@
   D
 }
 
+## Orthonormal shifted Legendre polynomials on [0, 1], Q_j(x) = sqrt(2j + 1) P_j(2x - 1),
+## j = 0..d (polynomial DMMs, N = 1: well conditioned for any degree)
+.legendre_design <- function(x, degree) {
+  z <- 2 * x - 1
+  P <- matrix(1, length(x), degree + 1L)
+  if (degree >= 1) P[, 2] <- z
+  if (degree >= 2) for (j in 1:(degree - 1)) P[, j + 2] <- ((2 * j + 1) * z * P[, j + 1] - j * P[, j]) / (j + 1)
+  sweep(P, 2, sqrt(2 * (0:degree) + 1), `*`)
+}
+
 ## Design matrix of a basis description
 .design <- function(basis, x) {
   switch(basis$type,
@@ -47,6 +57,7 @@
                                          x, ord = basis$degree + 1L, outer.ok = TRUE),
          power = .power_design(x, basis$alpha, basis$degree),
          hermite = cpp_hermite_design(x, basis$alpha),
+         legendre = .legendre_design(x, basis$degree),
          stop("Unknown basis type"))
 }
 
@@ -56,7 +67,8 @@
   switch(basis$type,
          bspline = paste0("B", seq_len(.spline_dim(N, basis$degree, basis$smoothness))),
          power = paste0("M", rep(0:basis$degree, N), "^", rep(seq_len(N), each = basis$degree + 1L)),
-         hermite = paste0(rep(c("A", "S"), N + 1L), rep(0:N, each = 2L)))
+         hermite = paste0(rep(c("A", "S"), N + 1L), rep(0:N, each = 2L)),
+         legendre = paste0("L", 0:basis$degree))
 }
 
 ## Difference penalty matrix (P-splines of Eilers and Marx)
@@ -86,12 +98,18 @@
 #'   \item{\code{"hermite"}:}{cubic Hermite basis (method \code{"hermite"}): two
 #'     functions per knot, giving the value \eqn{A_i} and the derivative \eqn{S_i} of the
 #'     spline at \eqn{\alpha_i} (\eqn{2(N+1)} functions, \eqn{C^1} cubic splines).}
+#'   \item{\code{"legendre"}:}{for polynomials (\eqn{N = 1}), the orthonormal shifted
+#'     Legendre polynomials \eqn{Q_j(x) = \sqrt{2j+1}\,P_j(2x-1)}, \eqn{j = 0, \ldots, d},
+#'     orthonormal on \eqn{[0, 1]}, used by \code{\link{fit_sdmm}} for the polynomial DMMs
+#'     (\eqn{N = 1}, no penalty): the least squares system is then well conditioned for any
+#'     degree, whereas it is ill conditioned for high degrees in the power and Bernstein bases.}
 #' }
 #'
 #' @param x Normalized positions in \eqn{[0, 1]}.
 #' @param N Number of segments (uniform knots \eqn{\alpha_i = i/N}).
 #' @param degree Degree \eqn{d} of the polynomial pieces.
-#' @param type \code{"bspline"}, \code{"power"} or \code{"hermite"}.
+#' @param type \code{"bspline"}, \code{"power"}, \code{"hermite"} or \code{"legendre"}
+#'   (\code{N} and \code{knots} are then ignored).
 #' @param knots Optional interior knots in \eqn{(0,1)} (overrides \code{N}).
 #' @param smoothness Order \eqn{r} of continuity at the knots for the B-spline basis
 #'   (\eqn{-1 \leq r \leq d - 1}).
@@ -103,13 +121,13 @@
 #' B <- spline_basis(x, N = 4, degree = 3)
 #' matplot(x, B, type = "l", lty = 1)
 #' rowSums(B)[1:5]
-spline_basis <- function(x, N = 4, degree = 3, type = c("bspline", "power", "hermite"),
+spline_basis <- function(x, N = 4, degree = 3, type = c("bspline", "power", "hermite", "legendre"),
                         knots = NULL, smoothness = degree - 1) {
   type <- match.arg(type)
   if (!is.numeric(x) || any(!is.finite(x)) || any(x < 0 | x > 1))
     stop("'x' must be a numeric vector of values in [0, 1]")
   if (!.is_valid_integer(degree) || degree < 0) stop("'degree' must be a non-negative integer")
-  alpha <- .make_knots(N, knots)
+  alpha <- if (type == "legendre") c(0, 1) else .make_knots(N, knots)
   if (type == "hermite") degree <- 3
   if (!.is_valid_integer(smoothness) || smoothness < -1 || smoothness > degree - 1)
     stop("'smoothness' must be an integer in -1, ..., degree - 1")

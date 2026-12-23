@@ -807,3 +807,66 @@ NumericMatrix cpp_rows_local(NumericVector x, IntegerVector ctx, const arma::vec
   }
   return out;
 }
+
+// Orthonormal shifted Legendre polynomials on [0, 1]: Q_j(x) = sqrt(2j + 1) P_j(2x - 1),
+// evaluated by the three-term recurrence of P_j (stable for any degree).
+static inline void legendre_local(double x, int degree, double* out) {
+  double z = 2.0 * x - 1.0, p0 = 1.0, p1 = z;
+  out[0] = 1.0;
+  if (degree >= 1) out[1] = std::sqrt(3.0) * z;
+  for (int j = 1; j < degree; j++) {
+    double p2 = ((2.0 * j + 1.0) * z * p1 - j * p0) / (j + 1.0);
+    out[j + 1] = std::sqrt(2.0 * j + 3.0) * p2;
+    p0 = p1; p1 = p2;
+  }
+}
+
+//' Least squares statistics G_u, R_u in the orthonormal Legendre basis (internal)
+//' @noRd
+// [[Rcpp::export]]
+List cpp_ls_stats_legendre(IntegerVector ctx, IntegerVector y, NumericVector x, int degree,
+                           int nctx, int s) {
+  int p = degree + 1;
+  arma::cube G(p, p, nctx, arma::fill::zeros);
+  arma::cube R(p, s, nctx, arma::fill::zeros);
+  arma::vec cnt(nctx, arma::fill::zeros);
+  std::vector<double> b(p);
+  for (int i = 0; i < x.size(); i++) {
+    int u = ctx[i];
+    legendre_local(x[i], degree, b.data());
+    arma::mat& Gu = G.slice(u);
+    for (int a = 0; a < p; a++) {
+      R(a, y[i], u) += b[a];
+      for (int c = 0; c <= a; c++) Gu(a, c) += b[a] * b[c];
+    }
+    cnt[u] += 1.0;
+  }
+  for (int u = 0; u < nctx; u++) G.slice(u) = arma::symmatl(G.slice(u));
+  return List::create(_["G"] = G, _["R"] = R, _["count"] = cnt);
+}
+
+//' Rows of the transition matrices at x for contexts ctx (1-based), Legendre basis (internal)
+//' @noRd
+// [[Rcpp::export]]
+NumericMatrix cpp_rows_legendre(NumericVector x, IntegerVector ctx, int degree,
+                                const arma::cube& coef, bool softmax) {
+  int n = x.size(), s = coef.n_cols, p = degree + 1;
+  NumericMatrix out(n, s);
+  std::vector<double> b(p), e(s);
+  for (int i = 0; i < n; i++) {
+    int u = ctx[i] - 1;
+    legendre_local(x[i], degree, b.data());
+    for (int v = 0; v < s; v++) {
+      double acc = 0.0;
+      for (int a = 0; a < p; a++) acc += b[a] * coef(a, v, u);
+      e[v] = acc;
+    }
+    if (softmax) {
+      double m = *std::max_element(e.begin(), e.end()), tot = 0.0;
+      for (int v = 0; v < s; v++) { e[v] = std::exp(e[v] - m); tot += e[v]; }
+      for (int v = 0; v < s; v++) e[v] /= tot;
+    }
+    for (int v = 0; v < s; v++) out(i, v) = e[v];
+  }
+  return out;
+}

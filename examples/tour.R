@@ -45,7 +45,7 @@ pen <- select_sdmm(lambda, 1, E, N = 40, lambda = 10^(0:4), method = "softmax",
                   criterion = "AIC")
 pen$table
 ## polynomial DMM (N = 1) of degree 1 to 7, as in drimmR
-pol <- select_sdmm(lambda, 1, E, N = 1, degree = 1:7, method = "global", criterion = "BIC")
+pol <- select_sdmm(lambda, 1, E, N = 1, degree = 1:7, criterion = "BIC")
 pol$table[, c("degree", "npar", "BIC")]
 
 ## ---------------------------------------------------------------- 3. figures

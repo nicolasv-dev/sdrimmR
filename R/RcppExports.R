@@ -71,3 +71,15 @@ cpp_rows_local <- function(x, ctx, kn, ord, coef, softmax) {
     .Call(`_sdrimmR_cpp_rows_local`, x, ctx, kn, ord, coef, softmax)
 }
 
+#' Least squares statistics G_u, R_u in the orthonormal Legendre basis (internal)
+#' @noRd
+cpp_ls_stats_legendre <- function(ctx, y, x, degree, nctx, s) {
+    .Call(`_sdrimmR_cpp_ls_stats_legendre`, ctx, y, x, degree, nctx, s)
+}
+
+#' Rows of the transition matrices at x for contexts ctx (1-based), Legendre basis (internal)
+#' @noRd
+cpp_rows_legendre <- function(x, ctx, degree, coef, softmax) {
+    .Call(`_sdrimmR_cpp_rows_legendre`, x, ctx, degree, coef, softmax)
+}
+

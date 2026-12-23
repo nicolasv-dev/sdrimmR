@@ -89,7 +89,7 @@ can be added. Vertical dotted lines indicate the knots.
 data(lambda)
 x <- lambda[1:10001]
 m <- fit_sdmm(x, 1, c("a", "c", "g", "t"), N = 10, method = "softmax", lambda = 10)
-p <- fit_sdmm(x, 1, c("a", "c", "g", "t"), N = 1, degree = 3, method = "global")
+p <- fit_sdmm(x, 1, c("a", "c", "g", "t"), N = 1, degree = 3)
 plot(m, sequences = x, window = 1000, compare = list("polynomial DMM, d = 3" = p))
 plot(m, type = "transitions", sequences = x, window = 2000, contexts = 1)
 }

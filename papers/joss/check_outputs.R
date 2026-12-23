@@ -8,7 +8,7 @@ states <- c("a", "c", "g", "t")
 l <- readLines(fa)
 eco <- strsplit(tolower(paste(l[-1], collapse = "")), "")[[1]]
 eco <- eco[eco %in% states]
-pol <- select_sdmm(eco, 1, states, N = 1, degree = 1:8, method = "global", criterion = "AIC")
+pol <- select_sdmm(eco, 1, states, N = 1, degree = 1:8, criterion = "AIC")
 spl <- select_sdmm(eco, 1, states, N = 50, lambda = 10^(0:4), method = "bspline", criterion = "AIC")
 pos <- round(seq(0, length(eco) - 1, length.out = 1000))
 skew <- function(P) (P[, "g"] - P[, "c"]) / (P[, "g"] + P[, "c"])

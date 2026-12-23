@@ -9,7 +9,7 @@ spline_basis(
   x,
   N = 4,
   degree = 3,
-  type = c("bspline", "power", "hermite"),
+  type = c("bspline", "power", "hermite", "legendre"),
   knots = NULL,
   smoothness = degree - 1
 )
@@ -18,7 +18,7 @@ splineBasis(
   x,
   N = 4,
   degree = 3,
-  type = c("bspline", "power", "hermite"),
+  type = c("bspline", "power", "hermite", "legendre"),
   knots = NULL,
   smoothness = degree - 1
 )
@@ -30,7 +30,8 @@ splineBasis(
 
 \item{degree}{Degree \eqn{d} of the polynomial pieces.}
 
-\item{type}{\code{"bspline"}, \code{"power"} or \code{"hermite"}.}
+\item{type}{\code{"bspline"}, \code{"power"}, \code{"hermite"} or \code{"legendre"}
+(\code{N} and \code{knots} are then ignored).}
 
 \item{knots}{Optional interior knots in \eqn{(0,1)} (overrides \code{N}).}
 
@@ -59,6 +60,11 @@ segments \eqn{[\alpha_{i-1}, \alpha_i]}, \eqn{i = 1, \ldots, N}, are available:
   \item{\code{"hermite"}:}{cubic Hermite basis (method \code{"hermite"}): two
     functions per knot, giving the value \eqn{A_i} and the derivative \eqn{S_i} of the
     spline at \eqn{\alpha_i} (\eqn{2(N+1)} functions, \eqn{C^1} cubic splines).}
+  \item{\code{"legendre"}:}{for polynomials (\eqn{N = 1}), the orthonormal shifted
+    Legendre polynomials \eqn{Q_j(x) = \sqrt{2j+1}\,P_j(2x-1)}, \eqn{j = 0, \ldots, d},
+    orthonormal on \eqn{[0, 1]}, used by \code{\link{fit_sdmm}} for the polynomial DMMs
+    (\eqn{N = 1}, no penalty): the least squares system is then well conditioned for any
+    degree, whereas it is ill conditioned for high degrees in the power and Bernstein bases.}
 }
 
 \code{splineBasis()} is the former name of \code{spline_basis()}, kept as an alias for

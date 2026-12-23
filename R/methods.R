@@ -11,6 +11,9 @@
     b <- model$basis
     out <- cpp_rows_local(x, as.integer(ctx), .full_knots(b$alpha, b$degree, b$smoothness),
                           b$degree + 1L, model$coef, model$link == "softmax")
+  } else if (inherits(model, "sdmm") && model$basis$type == "legendre") {
+    out <- cpp_rows_legendre(x, as.integer(ctx), model$basis$degree, model$coef,
+                             model$link == "softmax")
   } else if (inherits(model, "sdmm")) {
     D <- .design(model$basis, x)
     for (u in unique(ctx)) {
@@ -54,6 +57,13 @@
     for (u in seq_len(nctx)) {
       E <- cpp_rows_local(x, rep(as.integer(u), length(x)), kn, b$degree + 1L, model$coef,
                           model$link == "softmax")
+      if (!raw) E <- .normalize_rows(E)
+      A[, u, ] <- E
+    }
+  } else if (inherits(model, "sdmm") && model$basis$type == "legendre") {
+    for (u in seq_len(nctx)) {
+      E <- cpp_rows_legendre(x, rep(as.integer(u), length(x)), model$basis$degree, model$coef,
+                             model$link == "softmax")
       if (!raw) E <- .normalize_rows(E)
       A[, u, ] <- E
     }
@@ -592,7 +602,7 @@ sliding_frequencies <- function(sequence, states, window = 1000) {
 #' data(lambda)
 #' x <- lambda[1:10001]
 #' m <- fit_sdmm(x, 1, c("a", "c", "g", "t"), N = 10, method = "softmax", lambda = 10)
-#' p <- fit_sdmm(x, 1, c("a", "c", "g", "t"), N = 1, degree = 3, method = "global")
+#' p <- fit_sdmm(x, 1, c("a", "c", "g", "t"), N = 1, degree = 3)
 #' plot(m, sequences = x, window = 1000, compare = list("polynomial DMM, d = 3" = p))
 #' plot(m, type = "transitions", sequences = x, window = 2000, contexts = 1)
 plot.sdmm <- function(x, type = c("states", "transitions"), sequences = NULL, window = 2000,

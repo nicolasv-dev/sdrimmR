@@ -1,7 +1,7 @@
 Type: Package
 Package: sdrimmR
 Title: Drifting Markov Models with Polynomial Splines
-Version: 0.3.0
+Version: 0.3.1
 Authors@R: person(given = "Nicolas",
                   family = "Vergne",
                   role = c("aut", "cre"),
