@@ -25,18 +25,27 @@
   } else if (inherits(model, "fdmm")) {
     ux <- unique(x)
     for (xx in ux) {
-      P <- as.matrix(model$Pi(xx))
+      P <- .fdmm_matrix(model, xx)
       idx <- which(x == xx)
       out[idx, ] <- P[ctx[idx], , drop = FALSE]
     }
-  } else stop("Unknown model class")
+  } else stop("'x' must be an object of class sdmm or fdmm")
   if (!raw) out <- .normalize_rows(out)
   out
 }
 
-## Negative entries set to 0 and rows renormalized 
+## Matrix Pi(x) of a model given by a function
+.fdmm_matrix <- function(model, x) {
+  P <- as.matrix(model$Pi(x))
+  .check_stochastic(P, length(model$states)^model$order, length(model$states),
+                    paste0("Pi(", format(x), ")"))
+  P
+}
+
+## Negative entries set to 0 and rows renormalized (also if the rows of an ill-conditioned least
+## squares fit do not sum exactly to one)
 .normalize_rows <- function(P) {
-  if (any(P < 0)) {
+  if (any(P < 0) || any(abs(rowSums(P) - 1) > 1e-9)) {
     P[P < 0] <- 0
     rs <- rowSums(P)
     rs[rs == 0] <- 1
@@ -77,7 +86,7 @@
     }
   } else {
     for (i in seq_along(x)) {
-      P <- as.matrix(model$Pi(x[i]))
+      P <- .fdmm_matrix(model, x[i])
       A[i, , ] <- if (raw) P else .normalize_rows(P)
     }
   }
@@ -109,13 +118,19 @@ print.sdmm <- function(x, ...) {
     else cat(strwrap(paste(format(inner, digits = 3), collapse = " "), width = 68,
                      initial = "  knots: ", prefix = "         "), sep = "\n")
   }
-  cat("  method:", meth[[x$method]], "\n")
+  legendre <- identical(x$basis$type, "legendre")
+  cat("  method: ", if (legendre) "least squares, orthonormal Legendre basis (polynomial DMM)"
+                    else meth[[x$method]], "\n", sep = "")
   if (!is.null(x$nar)) cat("  back-and-forth sweeps: ", x$nar,
                            if (!is.null(x$update)) paste0(" (", x$update, ")"), "\n", sep = "")
   if (x$lambda > 0) cat("  penalty: lambda = ", format(x$lambda, digits = 4), ", differences of order ",
                         x$pen.order, "\n", sep = "")
   cat("  number of parameters:", format(x$npar, digits = 4), "\n")
   if (!is.null(x$loglik)) cat("  log-likelihood:", format(x$loglik, digits = 8), "\n")
+  if (length(x$unseen) > 0)
+    cat("  contexts never observed (uniform rows): ", length(x$unseen), " of ",
+        length(x$states)^x$order, "\n", sep = "")
+  if (isFALSE(x$converged)) cat("  warning: the iterations have not converged\n")
   if (!is.null(x$negative) && x$negative > 0)
     cat("  warning: ", format(100 * x$negative, digits = 3),
         "% of the raw transition probabilities are\n  negative (set to 0)\n", sep = "")
@@ -128,8 +143,9 @@ print.sdmm <- function(x, ...) {
 #'   numerical diagnostics of a fitted spline drifting Markov model.
 #' @param object An object of class \code{sdmm}.
 #' @param ... Not used.
-#' @return A list with the log-likelihood, the number of parameters, AIC, BIC and
-#'   numerical diagnostics.
+#' @return A list of class \code{summary.sdmm} with the log-likelihood, the number of parameters,
+#'   AIC, BIC, GCV and numerical diagnostics. For a model given by \code{\link{sdmm}}, which has no
+#'   training sequences, the log-likelihood and the criteria are \code{NA}.
 #' @export
 #' @examples
 #' data(lambda)
@@ -137,11 +153,12 @@ print.sdmm <- function(x, ...) {
 #' summary(m)
 summary.sdmm <- function(object, ...) {
   x <- object
-  res <- list(model = x, loglik = x$loglik, npar = x$npar,
-              AIC = -2 * x$loglik + 2 * x$npar,
-              BIC = -2 * x$loglik + log(x$nobs) * x$npar,
-              GCV = x$gcv,
-              min.rcond = if (!is.null(x$rcond)) min(x$rcond),
+  fitted <- !is.null(x$loglik)
+  res <- list(model = x, loglik = if (fitted) x$loglik else NA_real_, npar = x$npar,
+              AIC = if (fitted) -2 * x$loglik + 2 * x$npar else NA_real_,
+              BIC = if (fitted) -2 * x$loglik + log(x$nobs) * x$npar else NA_real_,
+              GCV = if (fitted) x$gcv else NA_real_,
+              min.rcond = if (any(!is.na(x$rcond))) min(x$rcond, na.rm = TRUE),
               negative = x$negative)
   class(res) <- "summary.sdmm"
   res
@@ -150,6 +167,10 @@ summary.sdmm <- function(object, ...) {
 #' @export
 print.summary.sdmm <- function(x, ...) {
   print(x$model)
+  if (is.na(x$loglik)) {
+    cat("  model given by its parameters: no training sequences, no criteria\n")
+    return(invisible(x))
+  }
   cat("  AIC:", format(x$AIC, digits = 8), "  BIC:", format(x$BIC, digits = 8),
       if (!is.null(x$GCV)) paste("  GCV:", format(x$GCV, digits = 8)), "\n")
   if (!is.null(x$min.rcond))
@@ -158,7 +179,40 @@ print.summary.sdmm <- function(x, ...) {
   invisible(x)
 }
 
+#' Coefficients of a Spline Drifting Markov Model
+#'
+#' @description Coefficients of the transition matrices in the basis used by the model.
+#'
+#' @details The basis depends on the method (component \code{object$basis$type}), and the names of
+#'   the first dimension give it:
+#'   \describe{
+#'     \item{\code{B1, B2, ...}}{B-splines (methods \code{"bspline"}, \code{"em"} and
+#'       \code{"softmax"}, and models given by \code{\link{sdmm}});}
+#'     \item{\code{L0, L1, ...}}{orthonormal Legendre polynomials (method \code{"bspline"} with
+#'       \code{N = 1} and no penalty, i.e., a polynomial DMM);}
+#'     \item{\code{M0^1, M1^1, ..., M0^2, ...}}{powers of \eqn{t/n} on each segment
+#'       (methods \code{"global"} and \code{"sequential"});}
+#'     \item{\code{A0, S0, A1, S1, ...}}{values and derivatives at the knots (method
+#'       \code{"hermite"}).}
+#'   }
+#'   For \code{"softmax"}, the coefficients are on the logit scale, those of the last state being
+#'   0. The functions of each basis are given by \code{\link{spline_basis}}. Coefficients in the
+#'   B-spline basis can be given to \code{\link{sdmm}}.
+#' @param object An object of class \code{sdmm}.
+#' @param ... Not used.
+#' @return An array \eqn{p \times |E| \times |E|^k} [basis functions, states, contexts].
+#' @seealso \code{\link{transition_matrix}}
 #' @export
+#' @examples
+#' data(lambda)
+#' E <- c("a", "c", "g", "t")
+#' m <- fit_sdmm(lambda[1:5001], 1, E, N = 2)
+#' coef(m)[, , "a"]
+#' ## the same model given by its coefficients
+#' g <- suppressWarnings(sdmm(E, 1, coef(m), length = m$length, N = 2))
+#' pi_distance(g, m)$mean
+#' ## a polynomial DMM is computed in the Legendre basis
+#' dimnames(coef(fit_sdmm(lambda[1:5001], 1, E, N = 1)))[[1]]
 coef.sdmm <- function(object, ...) object$coef
 
 
@@ -218,6 +272,10 @@ transition_matrix.fdmm <- transition_matrix.sdmm
 #'
 #' @description Stationary law of the homogeneous Markov chain of \eqn{k}-words with
 #'   transition matrix \eqn{\Pi_{t/n}}.
+#' @details The law is computed by solving a linear system of size \eqn{|E|^k}: it is immediate for
+#'   the usual orders, takes about 30 seconds for 4096 words (order 6 with four states), and is
+#'   refused beyond 5000 words. If the stationary law is not unique, the uniform law is returned
+#'   with a warning.
 #' @param x An object of class \code{sdmm} or \code{fdmm}.
 #' @param pos A position \eqn{t}.
 #' @return A probability vector of length \eqn{|E|^k} (or \eqn{|E|} if \eqn{k = 0}).
@@ -249,13 +307,19 @@ stationary_law.sdmm <- function(x, pos, ...) {
   k <- x$order
   if (k == 0) return(P[1, ])
   nctx <- s^k
+  if (nctx > 5000)
+    stop("Stationary law of ", nctx, " words: too many words; to fit a model of this order, use ",
+         "another initial law, for instance init_estim = \"freq\"", call. = FALSE)
   Q <- matrix(0, nctx, nctx)
   nxt <- .shift_index(s, k)
   for (u in seq_len(nctx)) Q[u, nxt[u, ]] <- Q[u, nxt[u, ]] + P[u, ]
   A <- t(Q) - diag(nctx)
   A[nctx, ] <- 1
   b <- c(rep(0, nctx - 1), 1)
-  mu <- tryCatch(as.vector(qr.solve(A, b)), error = function(e) rep(1 / nctx, nctx))
+  mu <- tryCatch(as.vector(qr.solve(A, b)), error = function(e) {
+    .warn("stationary", "The stationary law at the position ", pos, " is not unique: uniform law returned")
+    rep(1 / nctx, nctx)
+  })
   mu <- pmax(mu, 0)
   mu <- mu / sum(mu)
   names(mu) <- rownames(P)
@@ -290,6 +354,12 @@ stationary_law.fdmm <- stationary_law.sdmm
 #'   (\code{init_estim}), as in \pkg{drimmR}. The parameters of the initial law are
 #'   not counted (with \code{init_estim = "stationary"}, the default, there are none).
 #'
+#'   With the least squares estimators, an observed transition may have an estimated probability
+#'   0 (negative estimate set to 0): the log-likelihood is then \code{-Inf}, AIC and BIC are
+#'   infinite, and a warning is given. Such models can be compared by the criterion GCV (see
+#'   \code{\link{select_sdmm}}) or by cross-validation (\code{\link{cv_sdmm}}); the methods
+#'   \code{"em"} and \code{"softmax"} always give a finite log-likelihood.
+#'
 #' @details The returned object has the class \code{"logLik"}, so the functions
 #'   \code{AIC} and \code{BIC} of \pkg{stats} apply directly: \code{AIC(m)}, \code{BIC(m)}
 #'   for the training sequences, \code{AIC(m1, m2)} for a table of several fitted models, and
@@ -302,7 +372,7 @@ stationary_law.fdmm <- stationary_law.sdmm
 #' @param object An object of class \code{sdmm} or \code{fdmm}.
 #' @param sequences Optional: a character vector or a list of character vectors. If missing,
 #'   the training sequences of a fitted model.
-#' @param ... Not used.
+#' @param ... Not used: an unknown argument is an error.
 #' @return \code{logLik}: an object of class \code{"logLik"} with attributes \code{df},
 #'   \code{nobs} and, when \code{sequences} is given, \code{by.sequence} (one value per
 #'   sequence). \code{nobs}: the number of states of the training sequences.
@@ -321,6 +391,7 @@ stationary_law.fdmm <- stationary_law.sdmm
 #' attr(ll, "by.sequence")        # one value per sequence
 #' AIC(m, fit_sdmm(lambda[1:5001], 1, E, N = 4))   # comparison of fitted models
 logLik.sdmm <- function(object, sequences = NULL, ...) {
+  .former_args(list(), ...)
   if (is.null(sequences)) {
     if (is.null(object$loglik))
       stop("'sequences' must be given for a model that was not fitted: logLik(object, sequences = x)")
@@ -328,6 +399,8 @@ logLik.sdmm <- function(object, sequences = NULL, ...) {
   }
   sequences <- .check_sequences(sequences, object$states)
   ll <- .loglik_sequences(object, sequences)
+  if (any(ll == -Inf)) .warn("loglik", "The log-likelihood is -Inf: at least one observed transition or ",
+                             "initial word has the probability 0 in the model")
   structure(sum(ll), df = if (is.null(object$npar)) NA_real_ else object$npar,
             nobs = sum(lengths(sequences)), by.sequence = ll, class = "logLik")
 }
@@ -362,13 +435,14 @@ nobs.sdmm <- function(object, ...) object$nobs
 #'   law, then each state from the row of \eqn{\Pi_{t/n}} of its context.
 #' @param object An object of class \code{sdmm} or \code{fdmm}.
 #' @param nsim Number of sequences.
-#' @param seed Optional random seed.
+#' @param seed Optional random seed. As for the methods of \pkg{stats}, the state of the random
+#'   generator is then restored after the simulation.
 #' @param sequence_size Number of simulated states, i.e., length of the simulated sequences
 #'   \eqn{X_0, \ldots, X_m} (\eqn{m + 1} letters; default \eqn{n + 1}, the length of the
 #'   model), as in \code{drimmR}. For a model
 #'   fitted with \code{positions = "relative"}, any length can be simulated: the whole drift
 #'   \eqn{x \in [0, 1]} is then spread over the simulated sequence.
-#' @param ... Not used.
+#' @param ... Not used: an unknown argument is an error.
 #' @return A character vector (\code{nsim = 1}) or a list of character vectors.
 #' @importFrom stats simulate
 #' @export
@@ -379,7 +453,7 @@ nobs.sdmm <- function(object, ...) object$nobs
 #' table(x)
 simulate.sdmm <- function(object, nsim = 1, seed = NULL, sequence_size = NULL, ...) {
   x <- object
-  if (!is.null(seed)) set.seed(seed)
+  .former_args(list(), ...)
   .check_model(x)
   if (!.is_valid_integer(nsim) || nsim < 1) stop("'nsim' must be a positive integer")
   if (is.null(sequence_size)) sequence_size <- x$length + 1L
@@ -421,7 +495,7 @@ simulate.sdmm <- function(object, nsim = 1, seed = NULL, sequence_size = NULL, .
     }
     x$states[z + 1L]
   }
-  res <- replicate(nsim, one(), simplify = FALSE)
+  res <- .with_seed(seed, replicate(nsim, one(), simplify = FALSE))
   if (nsim == 1) res[[1]] else res
 }
 
@@ -468,7 +542,7 @@ state_probabilities.sdmm <- function(x, init = NULL, ...) {
   }
   nctx <- s^k
   mu <- if (is.null(init)) x$init.estim else init
-  if (length(mu) != nctx) stop("'init' must have length |E|^k")
+  if (!is.null(init)) .check_init(init, nctx)
   marg[] <- cpp_marginals(A, as.numeric(mu), n + 1L, nctx, s, k)
   marg
 }
@@ -486,7 +560,8 @@ state_probabilities.fdmm <- state_probabilities.sdmm
 #' @param sequences A character vector or a list of character vectors.
 #' @param states The state space.
 #' @param order Order \eqn{k}.
-#' @param window Width of the window (number of positions).
+#' @param window Width of the window (number of positions; an even width is increased by one, the
+#'   window being centred).
 #' @param positions Positions at which the frequencies are computed.
 #' @return An array [positions, contexts, states] (\code{NA} if the context is not
 #'   observed in the window).
@@ -499,13 +574,18 @@ state_probabilities.fdmm <- state_probabilities.sdmm
 local_frequencies <- function(sequences, states, order, window = 2000, positions = NULL) {
   .check_states(states)
   sequences <- .check_sequences(sequences, states)
-  if (!.is_valid_integer(order) || order < 0) stop("'order' must be a non-negative integer")
+  .check_order(order, states)
   if (!.is_valid_integer(window) || window < 1) stop("'window' must be a positive integer")
   dat <- .prepare_data(sequences, states, order)
+  if (is.null(dat)) stop("No transition observed")
   s <- length(states)
   nctx <- s^order
   n <- max(lengths(sequences)) - 1L
-  if (is.null(positions)) positions <- unique(round(seq(window / 2, n - window / 2, length.out = 200)))
+  if (is.null(positions)) {
+    if (window > n) stop("'window' must be at most the number of positions (", n, ")")
+    positions <- unique(round(seq(window / 2, n - window / 2, length.out = 200)))
+  }
+  .check_positions(positions, n)
   ## cumulative counts by position
   key <- (dat$ctx - 1L) * s + dat$y
   C <- matrix(0, n + 2L, nctx * s)
@@ -532,11 +612,15 @@ local_frequencies <- function(sequences, states, order, window = 2000, positions
 #'   estimated model and the true model, for instance) along the sequence:
 #'   \deqn{\frac{1}{|T|} \sum_{t \in T} \frac{1}{|E|^k} \sum_{u} \sum_{v} |\hat\Pi_{t/n}(u,v) - \Pi_{t/n}(u,v)|^q}
 #'   with \eqn{q = 2} (\code{"L2"}) or \eqn{q = 1} (\code{"L1"}).
-#' @param x,y Objects of class \code{sdmm} or \code{fdmm} with the same states, order
-#'   and length.
+#' @details The models are compared at the same relative positions: the matrix of \code{x} at the
+#'   position \eqn{t}, \eqn{\hat\Pi_{t/n}}, with the matrix of \code{y} at the same fraction
+#'   \eqn{t/n} of its own length. Two models of different lengths with the same splines are thus at
+#'   distance 0.
+#' @param x,y Objects of class \code{sdmm} or \code{fdmm} with the same states and order.
 #' @param type \code{"L2"} (default) or \code{"L1"}.
-#' @param positions Positions \eqn{T} (default: 1001 equally spaced positions).
-#' @param contexts Contexts used (default: all).
+#' @param positions Positions \eqn{T} of the model \code{x} (default: 1001 equally spaced
+#'   positions of \eqn{\{k, \ldots, n\}}).
+#' @param contexts Contexts used, given by their indices or by the words (default: all).
 #' @return A list: \code{mean} (overall distance) and \code{by.position}.
 #' @export
 #' @examples
@@ -551,15 +635,30 @@ local_frequencies <- function(sequences, states, order, window = 2000, positions
 pi_distance <- function(x, y, type = c("L2", "L1"), positions = NULL, contexts = NULL) {
   type <- match.arg(type)
   .check_model(x); .check_model(y)
-  if (!identical(x$states, y$states) || x$order != y$order) stop("Models not comparable")
-  n <- min(x$length, y$length)
+  if (!identical(x$states, y$states) || x$order != y$order)
+    stop("Models not comparable: different states or orders")
+  n <- x$length
   if (is.null(positions)) positions <- unique(round(seq(x$order, n, length.out = 1001)))
+  .check_positions(positions, n)
   A <- .trans_array(x, positions)
-  B <- .trans_array(y, positions)
-  if (!is.null(contexts)) { A <- A[, contexts, , drop = FALSE]; B <- B[, contexts, , drop = FALSE] }
+  B <- .trans_array(y, if (y$length == n) positions else pmin(positions / n * y$length, y$length))
+  if (!is.null(contexts)) {
+    contexts <- .check_contexts(contexts, x)
+    A <- A[, contexts, , drop = FALSE]; B <- B[, contexts, , drop = FALSE] }
   E <- if (type == "L2") (A - B)^2 else abs(A - B)
   bp <- apply(E, 1, sum) / dim(A)[2]
   list(mean = mean(bp), by.position = data.frame(t = positions, distance = bp))
+}
+
+
+## Contexts given by their indices or by the words: indices
+.check_contexts <- function(contexts, x) {
+  words <- .get_mers(x$order, x$states)
+  u <- if (is.character(contexts)) match(contexts, words) else contexts
+  if (!is.numeric(u) || length(u) == 0L || anyNA(u) || any(!(u %in% seq_along(words))))
+    stop("'contexts' must be words of length ", x$order, " or indices in 1, ..., ", length(words),
+         call. = FALSE)
+  u
 }
 
 
@@ -570,7 +669,7 @@ pi_distance <- function(x, y, type = c("L2", "L1"), positions = NULL, contexts =
 #'   sequence, used by \code{plot.sdmm}.
 #' @param sequence A character vector.
 #' @param states The state space.
-#' @param window Length of the centred window.
+#' @param window Length of the centred window (an even length is increased by one).
 #' @return A \code{length(sequence)} \eqn{\times |E|} matrix of frequencies
 #'   (\code{NA} where the window is not complete).
 #' @export
@@ -618,8 +717,8 @@ sliding_frequencies <- function(sequence, states, window = 1000) {
 #' @param window Window length of the empirical frequencies.
 #' @param truth Optional reference model, drawn with dashed lines.
 #' @param compare Optional named list of other models (drawn with other colours).
-#' @param contexts Indices of the contexts (\code{type = "transitions"}; default: all, at
-#'   most 4).
+#' @param contexts Contexts, given by their indices or by the words (\code{type =
+#'   "transitions"}; default: all, at most 4).
 #' @param init Law of the first \eqn{k}-word for \code{\link{state_probabilities}}.
 #' @param raw Plot the raw spline (possibly negative values) of least squares fits
 #'   (\code{type = "transitions"}).
@@ -643,6 +742,10 @@ plot.sdmm <- function(x, type = c("states", "transitions"), sequences = NULL, wi
   s <- length(x$states)
   n <- x$length
   cols <- c(col, "#0072B2", "#009E73", "#E69F00", "#CC79A7")
+  if (!is.null(compare) && (!is.list(compare) || inherits(compare, c("sdmm", "fdmm")) ||
+                            is.null(names(compare))))
+    stop("'compare' must be a named list of models")
+  if (length(compare) > 4L) stop("'compare' must have at most 4 models")
   models <- c(list(x), compare)
   if (is.null(label)) label <- if (inherits(x, "sdmm")) paste0("spline (", x$method, ")") else "model"
   nm <- c(label, names(compare))
@@ -671,7 +774,7 @@ plot.sdmm <- function(x, type = c("states", "transitions"), sequences = NULL, wi
     return(invisible(P[[1]]))
   }
   nctx <- s^x$order
-  if (is.null(contexts)) contexts <- seq_len(min(nctx, 4))
+  contexts <- if (is.null(contexts)) seq_len(min(nctx, 4)) else .check_contexts(contexts, x)
   t <- unique(round(seq(x$order, n, length.out = 400)))
   A <- lapply(seq_along(models), function(i) .trans_array(models[[i]], t, raw = raw && i == 1))
   F <- if (!is.null(sequences))

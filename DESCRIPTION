@@ -10,8 +10,8 @@ Authors@R: person(given = "Nicolas",
 Description: Estimation, simulation and comparison of drifting Markov models
     (non-homogeneous Markov chains of order k) whose transition matrix varies
     along the sequence as a polynomial spline of degree d with N pieces, i.e.,
-    a combination of stochastic matrices with local B-spline weights.
-    Six estimators are implemented in C++: least squares in closed form
+    a combination of a few matrices with local B-spline weights.
+    Six estimation methods are implemented in C++: least squares in closed form
     (B-spline or power basis), least squares for cubic splines with a
     continuous first derivative by block updates along the segments
     (back-and-forth sweeps, Hermite or power basis), penalized least squares

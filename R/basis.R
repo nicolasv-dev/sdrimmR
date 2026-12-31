@@ -4,6 +4,8 @@
 ## Knots 0 = alpha_0 < ... < alpha_N = 1 from N (uniform) or interior knots
 .make_knots <- function(N = NULL, knots = NULL) {
   if (!is.null(knots)) {
+    if (!is.numeric(knots) || any(!is.finite(knots)))
+      stop("'knots' must be a numeric vector without missing values")
     knots <- sort(unique(as.numeric(knots)))
     if (any(knots <= 0 | knots >= 1)) stop("Interior knots must lie in (0, 1)")
     return(c(0, knots, 1))
@@ -61,6 +63,16 @@
          stop("Unknown basis type"))
 }
 
+## Coefficients of the constant function 1 in a basis
+.basis_one <- function(basis) {
+  N <- length(basis$alpha) - 1L
+  switch(basis$type,
+         bspline = rep(1, .spline_dim(N, basis$degree, basis$smoothness)),
+         power = rep(c(1, rep(0, basis$degree)), N),
+         hermite = rep(c(1, 0), N + 1L),
+         legendre = c(1, rep(0, basis$degree)))
+}
+
 ## Names of the basis functions
 .basis_names <- function(basis) {
   N <- length(basis$alpha) - 1L
@@ -73,6 +85,8 @@
 
 ## Difference penalty matrix (P-splines of Eilers and Marx)
 .penalty_matrix <- function(p, pen.order) {
+  if (!.is_valid_integer(pen.order) || pen.order < 1)
+    stop("'pen_order' must be a positive integer", call. = FALSE)
   if (pen.order >= p) return(matrix(0, p, p))
   Dm <- diff(diag(p), differences = pen.order)
   crossprod(Dm)
@@ -129,8 +143,7 @@ spline_basis <- function(x, N = 4, degree = 3, type = c("bspline", "power", "her
   if (!.is_valid_integer(degree) || degree < 0) stop("'degree' must be a non-negative integer")
   alpha <- if (type == "legendre") c(0, 1) else .make_knots(N, knots)
   if (type == "hermite") degree <- 3
-  if (!.is_valid_integer(smoothness) || smoothness < -1 || smoothness > degree - 1)
-    stop("'smoothness' must be an integer in -1, ..., degree - 1")
+  .check_smoothness(smoothness, degree)
   basis <- list(type = type, alpha = alpha, degree = degree, smoothness = smoothness)
   B <- .design(basis, x)
   colnames(B) <- .basis_names(basis)

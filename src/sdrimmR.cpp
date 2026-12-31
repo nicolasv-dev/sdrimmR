@@ -59,6 +59,12 @@ static arma::mat robust_solve(const arma::mat& A, const arma::mat& B, double& rc
 
 // ---------------------------------------------------------------------------
 // Least squares on a basis: sufficient statistics and solution
+//
+// All the least squares estimators are computed for the indicators minus 1/s (deviation from
+// the uniform law), the constant 1/s being added to the solution. Nothing changes when the
+// system of a context is regular. When it is singular (context never observed, or observed at
+// too few positions), the minimum norm solution is then the smallest deviation from the uniform
+// law: the rows sum to one everywhere, and a context never observed has uniform rows.
 // ---------------------------------------------------------------------------
 
 // Compact representation of a design matrix whose rows have their non-zero entries in a
@@ -116,17 +122,21 @@ List cpp_ls_stats(IntegerVector ctx, IntegerVector y, const arma::mat& D,
 }
 
 //' Penalized least squares solution (G_u + lambda P) theta_u = R_u (internal)
+//' one: coefficients of the constant function 1 in the basis (P * one = 0)
 //' @noRd
 // [[Rcpp::export]]
 List cpp_ls_solve(const arma::cube& G, const arma::cube& R, const arma::mat& P,
-                  double lambda) {
+                  double lambda, const arma::vec& one) {
   int p = G.n_rows, nctx = G.n_slices, s = R.n_cols;
   arma::cube theta(p, s, nctx, arma::fill::zeros);
   arma::vec rc(nctx), edf(nctx);
   for (int u = 0; u < nctx; u++) {
     arma::mat A = G.slice(u) + lambda * P;
     double r;
-    theta.slice(u) = robust_solve(A, R.slice(u), r);
+    arma::mat Rc = R.slice(u);
+    Rc.each_col() -= G.slice(u) * one / s;
+    theta.slice(u) = robust_solve(A, Rc, r);
+    theta.slice(u).each_col() += one / s;
     rc[u] = r;
     // effective number of parameters of one column: tr((G + lambda P)^-1 G)
     double r2;
@@ -176,7 +186,7 @@ List cpp_global_power(IntegerVector ctx, IntegerVector y, NumericVector x,
     for (int i = 0; i < N; i++)
       for (int j = 0; j <= d; j++) {
         for (int k = 0; k <= d; k++) K(i * (d + 1) + k, i * (d + 1) + j) = sumM(k + j, i, u);
-        for (int v = 0; v < s; v++) B(i * (d + 1) + j, v) = sumB(u)(j, i, v);
+        for (int v = 0; v < s; v++) B(i * (d + 1) + j, v) = sumB(u)(j, i, v) - sumM(j, i, u) / s;
       }
     for (int i = 0; i < N - 1; i++) {
       double a = alpha[i + 1];
@@ -195,6 +205,7 @@ List cpp_global_power(IntegerVector ctx, IntegerVector y, NumericVector x,
     arma::mat X = robust_solve(K, B, r);
     rc[u] = r;
     coef.slice(u) = X.rows(0, nb - 1);
+    for (int i = 0; i < N; i++) coef.slice(u).row(i * (d + 1)) += 1.0 / s;
   }
   return List::create(_["coef"] = coef, _["rcond"] = rc);
 }
@@ -242,7 +253,7 @@ arma::mat cpp_hermite_design(NumericVector x, const arma::vec& alpha) {
 // Least squares criterion sum_t (Pi_t(u, .) - e_{y_t})^2 from the statistics
 static double ls_crit(const arma::mat& G, const arma::mat& R, const arma::mat& th,
                       double cnt) {
-  // sum_v th_v' G th_v - 2 th_v' R_v + sum_t 1
+  // sum_v th_v' G th_v - 2 th_v' R_v + cnt, cnt = sum_t sum_v (response)^2
   return arma::accu(th % (G * th)) - 2.0 * arma::accu(th % R) + cnt;
 }
 
@@ -273,6 +284,10 @@ List cpp_hermite(IntegerVector ctx, IntegerVector y, NumericVector x,
     Rs(u, i).col(y[o]) += f;
     cnt[u] += 1.0;
   }
+  // indicators minus 1/s: the constant 1 has the values A_i = 1 and the derivatives S_i = 0
+  for (int u = 0; u < nctx; u++)
+    for (int i = 0; i < N; i++) Rs(u, i).each_col() -= (Gs(u, i).col(0) + Gs(u, i).col(2)) / s;
+  cnt *= 1.0 - 1.0 / s;
   arma::cube theta(p, s, nctx, arma::fill::zeros);
   arma::mat crit(nctx, 2 * nar + 1, arma::fill::zeros);
   arma::uvec I01 = {0, 1}, I23 = {2, 3};
@@ -280,7 +295,7 @@ List cpp_hermite(IntegerVector ctx, IntegerVector y, NumericVector x,
     arma::mat th(p, s, arma::fill::zeros);
     // starting values (used by the two-sided update only)
     for (int j = 0; j <= N; j++) {
-      th.row(2 * j) = start.row(u);
+      th.row(2 * j) = start.row(u) - 1.0 / s;
     }
     // full Gram matrix (for the criterion)
     arma::mat Gf(p, p, arma::fill::zeros), Rf(p, s, arma::fill::zeros);
@@ -337,6 +352,7 @@ List cpp_hermite(IntegerVector ctx, IntegerVector y, NumericVector x,
       }
       crit(u, 2 * ar + 2) = ls_crit(Gf, Rf, th, cnt[u]);
     }
+    for (int j = 0; j <= N; j++) th.row(2 * j) += 1.0 / s;
     theta.slice(u) = th;
   }
   return List::create(_["coef"] = theta, _["criterion"] = crit);
@@ -394,6 +410,9 @@ List cpp_sequential(IntegerVector ctx, IntegerVector y, NumericVector x,
     Gs(u, i) += f * f.t();
     Rs(u, i).col(y[o]) += f;
   }
+  // indicators minus 1/s (see the beginning of the least squares section)
+  for (int u = 0; u < nctx; u++)
+    for (int i = 0; i < N; i++) Rs(u, i).each_col() -= Gs(u, i).col(0) / s;
   arma::cube coef(4 * N, s, nctx, arma::fill::zeros);
   arma::vec rcmin(nctx);
   for (int u = 0; u < nctx; u++) {
@@ -402,6 +421,7 @@ List cpp_sequential(IntegerVector ctx, IntegerVector y, NumericVector x,
     if (N == 1) {
       fw[0] = robust_solve(Gs(u, 0), Rs(u, 0), r);
       coef.slice(u) = fw[0];
+      coef.slice(u).row(0) += 1.0 / s;
       rcmin[u] = r;
       continue;
     }
@@ -495,7 +515,10 @@ List cpp_sequential(IntegerVector ctx, IntegerVector y, NumericVector x,
         rc = std::min(rc, r);
       }
     }
-    for (int m = 0; m < N; m++) coef.slice(u).rows(4 * m, 4 * m + 3) = bw[m];
+    for (int m = 0; m < N; m++) {
+      coef.slice(u).rows(4 * m, 4 * m + 3) = bw[m];
+      coef.slice(u).row(4 * m) += 1.0 / s;
+    }
     rcmin[u] = rc;
   }
   return List::create(_["coef"] = coef, _["rcond"] = rcmin);
@@ -520,9 +543,10 @@ List cpp_em(IntegerVector ctx, IntegerVector y, const arma::mat& D,
   std::vector<std::vector<int> > obs(nctx);
   for (int o = 0; o < nobs; o++) obs[ctx[o]].push_back(o);
   arma::vec ll(nctx, arma::fill::zeros);
-  arma::ivec iters(nctx, arma::fill::zeros);
+  arma::ivec iters(nctx, arma::fill::zeros), conv(nctx, arma::fill::ones);
   for (int u = 0; u < nctx; u++) {
     if (obs[u].empty()) continue;
+    conv[u] = 0;
     arma::mat th = theta.slice(u);
     double old = -INFINITY;
     int it;
@@ -542,14 +566,14 @@ List cpp_em(IntegerVector ctx, IntegerVector y, const arma::mat& D,
         double tot = arma::accu(Nn.row(j));
         if (tot > 0) th.row(j) = Nn.row(j) / tot;
       }
-      if (std::fabs(l - old) < tol * (1.0 + std::fabs(l))) { old = l; break; }
+      if (std::fabs(l - old) < tol * (1.0 + std::fabs(l))) { old = l; conv[u] = 1; break; }
       old = l;
     }
     theta.slice(u) = th;
     ll[u] = old;
     iters[u] = it;
   }
-  return List::create(_["theta"] = theta, _["loglik"] = ll, _["iter"] = iters);
+  return List::create(_["theta"] = theta, _["loglik"] = ll, _["iter"] = iters, _["conv"] = conv);
 }
 
 // ---------------------------------------------------------------------------
@@ -597,7 +621,7 @@ List cpp_softmax(IntegerVector ctx, IntegerVector y, const arma::mat& D,
   std::vector<std::vector<int> > obs(nctx);
   for (int o = 0; o < nobs; o++) obs[ctx[o]].push_back(o);
   arma::vec ll(nctx, arma::fill::zeros), edf(nctx, arma::fill::zeros);
-  arma::ivec iters(nctx, arma::fill::zeros);
+  arma::ivec iters(nctx, arma::fill::zeros), conv(nctx, arma::fill::zeros);
   arma::mat Pbig = arma::kron(arma::eye(s - 1, s - 1), P);
   for (int u = 0; u < nctx; u++) {
     arma::mat b = beta.slice(u);
@@ -648,7 +672,7 @@ List cpp_softmax(IntegerVector ctx, IntegerVector y, const arma::mat& D,
       double diff = nw - cur;
       b = nb;
       cur = nw;
-      if (std::fabs(diff) < tol * (1.0 + std::fabs(cur))) { it++; break; }
+      if (std::fabs(diff) < tol * (1.0 + std::fabs(cur))) { it++; conv[u] = 1; break; }
     }
     {
       double rc;
@@ -659,7 +683,8 @@ List cpp_softmax(IntegerVector ctx, IntegerVector y, const arma::mat& D,
     ll[u] = softmax_pll(obs[u], y, B, b, P, 0.0);
     iters[u] = it;
   }
-  return List::create(_["beta"] = beta, _["loglik"] = ll, _["edf"] = edf, _["iter"] = iters);
+  return List::create(_["beta"] = beta, _["loglik"] = ll, _["edf"] = edf, _["iter"] = iters,
+                      _["conv"] = conv);
 }
 
 // ---------------------------------------------------------------------------

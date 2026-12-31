@@ -42,7 +42,8 @@ test_that("fit_method = 'mean': mean of the coefficients of the fits of the sequ
     expect_equal(m$coef, (f1$coef + f2$coef) / 2)
     expect_equal(m$loglik, as.numeric(logLik(m, list(x1, x2))))
     # mean with a common size (absolute positions)
-    ma <- f(list(x1, x2), fit_method = "mean", model_length = 3000)
+    # (the second sequence stops at t = 2000: its spline is extrapolated beyond, with negative values)
+    ma <- suppressWarnings(f(list(x1, x2), fit_method = "mean", model_length = 3000))
     g1 <- f(list(x1), model_length = 3000); g2 <- f(list(x2), model_length = 3000)
     expect_equal(ma$coef, (g1$coef + g2$coef) / 2)
   }

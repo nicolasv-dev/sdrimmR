@@ -22,7 +22,10 @@ sdmm(
 
 \item{order}{Order \eqn{k}.}
 
-\item{coef}{List of \eqn{p} matrices \eqn{|E|^k \times |E|} (B-spline coefficients).}
+\item{coef}{List of \eqn{p} matrices \eqn{|E|^k \times |E|} (coefficients in the B-spline
+basis), or array \eqn{p \times |E| \times |E|^k} as returned by \code{coef()} for a model
+fitted in this basis (see \code{\link{coef.sdmm}}). With the identity link, the rows of the
+matrices must sum to one; a warning is given if some entries are negative.}
 
 \item{length}{Model length \eqn{n} (positions \eqn{0, \ldots, n}).}
 
@@ -39,7 +42,9 @@ sdmm(
 \item{init}{Law of the first \eqn{k}-word (default: stationary law of \eqn{\Pi_{(k-1)/n}}).}
 }
 \value{
-An object of class \code{sdmm}.
+An object of class \code{sdmm}, which can be simulated, plotted and evaluated on
+  sequences (\code{logLik(object, sequences)}). It was not estimated: it has no training
+  sequences, hence no log-likelihood of its own, and \code{\link{boot_sdmm}} refuses it.
 }
 \description{
 Creates an object of class \code{sdmm} from its B-spline coefficient

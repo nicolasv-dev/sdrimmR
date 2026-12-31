@@ -32,7 +32,7 @@ With $N = 1$ the polynomial DMM is recovered (its least squares estimator is com
 orthonormal Legendre basis, well conditioned for any degree); with $d = 0$, the chain is
 homogeneous on each segment.
 
-These **matrix splines** define a new family of drifting Markov models, of any order and on any
+These **matrix splines** were introduced in the thesis of Vergne (2008), for any order and any
 finite alphabet. In the B-spline basis, the functions $B_j$ are non-negative, sum to one and
 are local (each one is non-zero on at most $d + 1$ segments). With stochastic matrices
 $\Theta_j$, the transition matrix at each position is therefore a mixture of a few stochastic
@@ -43,13 +43,18 @@ matrices with local weights:
   the old ones), so that spline DMMs with more knots contain those with fewer knots;
 * a change of the drift at one place of the sequence only modifies the nearby coefficients:
   local features (peaks, changes of composition) are followed where a single polynomial
-  smooths them out, and the approximation error of a smooth drift decreases as $1/N^2$ with
-  $N$ segments, instead of $1/d$ with the degree $d$ of a polynomial DMM;
+  of low degree smooths them out;
 * the model is a Markov chain: it can be simulated, and its stationary and marginal laws are
   computed directly (`stationary_law()`, `state_probabilities()`);
-* the least squares estimators have a closed form with banded linear systems, and the
-  B-splines are evaluated locally, so that thousands of segments can be fitted on a bacterial
-  genome in seconds.
+* the least squares estimators have a closed form, and their computing time is linear in the length
+  of the sequences: a few hundred segments can be fitted on a bacterial genome in seconds. (Time
+  and memory grow at least as the square of the number of segments beyond a thousand segments.)
+
+The first two properties concern the model with stochastic $\Theta_j$, which the method `"em"`
+below estimates. The least squares estimators, including the default one, do not impose
+$\Theta_j \geq 0$: the rows of the estimated $\Pi_x$ sum to one, but some entries may be
+negative. They are set to 0 and the rows renormalized when the matrices are used; `print()` gives
+their proportion.
 
 ```{r basis, fig.height = 3.5}
 x <- seq(0, 1, length.out = 401)
@@ -64,7 +69,7 @@ abline(v = (0:4) / 4, lty = 3, col = "grey")
 Three models are available: **SpM** (degree $d$, continuous derivatives of order $0, \ldots, d-1$,
 $N + d$ free matrices), and two parametrizations of the cubic splines with continuous first
 derivative ($2(N+1)$ free matrices): **SpH** (power basis on each segment) and **Spl** (Hermite
-basis: value and derivative at each knot). The function `fit_sdmm()` provides six estimators
+basis: value and derivative at each knot). The function `fit_sdmm()` provides six methods
 (argument `method`):
 
 | method | models | criterion | algorithm |
@@ -108,8 +113,11 @@ c(distance = pi_distance(q, c1)$mean, npar.SpH = c1$npar, npar.SpM = b$npar)
 
 The maximum likelihood estimators guarantee stochastic transition matrices (`"em"`: the B-spline coefficient
 matrices are stochastic, so that $\Pi_x$ is a mixture of transition matrices; `"softmax"`:
-multinomial logistic link) and allow a large number of knots with a difference penalty
-(P-splines, argument `lambda`):
+multinomial logistic link). `"softmax"` and `"bspline"` allow a large number of knots with a
+difference penalty (P-splines, argument `lambda`). For `"softmax"`, the last state is the
+reference and the penalty applies to the logarithms of the ratios to its probability: with
+`lambda > 0`, the fit and its AIC depend on the choice of the reference state, and the order of
+`states` must be the same for all the models that are compared.
 
 ```{r new}
 e <- fit_sdmm(x, 1, E, N = 4, method = "em")
@@ -118,6 +126,12 @@ c(LS = b$loglik, EM = e$loglik, softmax = s$loglik)
 c(LS = b$npar, EM = e$npar, softmax = s$npar)   # effective number of parameters
 transition_matrix(s, 10000)
 ```
+
+A context that the sequences do not contain, which is frequent for high orders, has uniform
+transition probabilities whatever the method, is not counted in the number of parameters, and is
+named in a warning. A second warning is given when an observed transition has an estimated
+probability 0: the log-likelihood is then $-\infty$, and the models are compared by GCV or by
+cross-validation (see below).
 
 # Model selection
 
@@ -129,9 +143,9 @@ maximize the likelihood:
 
 ```{r select}
 sel <- select_sdmm(x, 1, E, N = 1:6, method = "bspline")
-sel$table
+sel
 sel2 <- select_sdmm(x, 1, E, N = 20, lambda = 10^(0:4), method = "softmax", criterion = "AIC")
-sel2$table
+sel2
 sel3 <- select_sdmm(x, 1, E, N = 20, lambda = 10^(0:4), method = "bspline", criterion = "GCV")
 sel3$best$lambda
 ```
@@ -179,7 +193,7 @@ plot(fit, type = "transitions", truth = truth, sequences = z, window = 1000,
 By default, `plot()` shows for each state $v$ the probability $P(X_t = v)$ along the sequence,
 with the frequencies in sliding windows (grey). With many knots and a moderate
 penalty (selected by AIC), a spline DMM follows the local peaks of the composition of the phage
-lambda, which the polynomial DMM smooths out:
+lambda, which the polynomial DMM of degree 5 smooths out:
 
 ```{r peaks, fig.height = 6.5, fig.width = 9, out.width = "100%"}
 p5 <- fit_sdmm(lambda, 1, E, N = 1, degree = 5)
@@ -195,7 +209,7 @@ plot(sp, sequences = lambda, window = 2000,
 
 `boot_sdmm()` computes pointwise confidence bands by parametric bootstrap: sequences are
 simulated from the fitted model (same number and lengths as the data), the model is refitted
-with the same number of segments and penalty, and percentile bands are returned for
+with the same settings (number of segments, penalty, sizes of the chains, initial law), and percentile bands are returned for
 $P(X_t = v)$ (or for the transition probabilities, `type = "transitions"`). The fast least squares
 estimators are well suited to this:
 

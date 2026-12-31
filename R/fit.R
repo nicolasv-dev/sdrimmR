@@ -13,7 +13,7 @@
 #' \eqn{[\alpha_{i-1}, \alpha_i]}, \eqn{t/n \mapsto \Pi_{t/n}(u, \cdot)} is a polynomial
 #' of degree \eqn{d} and the pieces are glued with continuity of the derivatives of
 #' order \eqn{0, \ldots, r} at the knots (\eqn{r = d - 1} by default). With \eqn{N = 1},
-#' the polynomial DMM of Vergne (2008) (\code{drimmR::fitdmm}) is recovered.
+#' the polynomial DMM of Vergne (2008) (\code{fit_dmm()} in \pkg{drimmR}, \code{fitdmm()} before its version 1.2.1) is recovered.
 #' All criteria decouple over the contexts \eqn{u}. The estimators are:
 #' \describe{
 #'   \item{\code{"global"}}{least squares \eqn{\sum_t \sum_v (\Pi_{t/n}(u,v) - 1_{X_t = v})^2 1_{u}}
@@ -50,19 +50,44 @@
 #'     (\code{basis$type} is then \code{"legendre"}): the least squares system is well
 #'     conditioned for any degree, whereas it becomes ill conditioned in the power and
 #'     Bernstein bases beyond a degree of about 10. The B-spline basis, being local, stays
-#'     well conditioned for any number of segments.}
+#'     well conditioned for any number of segments. The computing time is linear in the length of
+#'     the sequences. It is not linear in the number of segments: the \eqn{p \times p} Gram matrix
+#'     (\eqn{p = N + d} for \eqn{r = d - 1}) of each context is stored in full, and the effective
+#'     number of parameters needs \eqn{p} linear systems, so that the memory grows as \eqn{p^2} and the
+#'     time faster than \eqn{p^2} for large \eqn{p}. A few hundred segments cost
+#'     less than a second, a thousand about one second, for four states and \eqn{k = 1}.}
 #'   \item{\code{"em"}}{maximum likelihood under the constraints that the B-spline
 #'     coefficient matrices \eqn{\Theta_j} are stochastic: since the B-splines are
 #'     non-negative and sum to one, \eqn{\Pi_{t/n} = \sum_j B_j(t/n) \Theta_j} is then a
-#'     mixture of stochastic matrices, hence always a transition matrix. EM algorithm.}
+#'     mixture of stochastic matrices, hence always a transition matrix. EM algorithm; a warning
+#'     is given if it has not converged after \code{control$maxit} iterations.}
 #'   \item{\code{"softmax"}}{penalized maximum likelihood with a multinomial
 #'     logistic link: \eqn{\Pi_{t/n}(u, \cdot) = \mathrm{softmax}(\sum_j B_j(t/n)
 #'     \beta_j(u, \cdot))} (last state as reference), penalty
-#'     \eqn{\lambda/2 \sum_v \beta_{\cdot v}' P \beta_{\cdot v}}. Newton-Raphson.}
+#'     \eqn{\lambda/2 \sum_v \beta_{\cdot v}' P \beta_{\cdot v}}. Newton-Raphson. The
+#'     coefficients of the last state being 0, the penalty applies to the logarithms of the ratios
+#'     \eqn{\Pi_{t/n}(u, v) / \Pi_{t/n}(u, w)}, \eqn{w} the last state of \code{states}. With
+#'     \eqn{\lambda > 0}, the penalized fit, its effective number of parameters, AIC and BIC
+#'     therefore depend on the choice of the reference state, i.e., on the last element of
+#'     \code{states}; without penalty, they do not. Keep the same order of the states for all the
+#'     models that are compared.}
 #' }
-#' For the least squares estimators (identity link), negative entries of the
-#' estimated \eqn{\Pi_{t/n}} are set to zero and the rows renormalized when the
-#' transition matrices are used; see \code{\link{transition_matrix}}.
+#'
+#' Negative estimates. The least squares estimators (identity link, methods \code{"bspline"},
+#' \code{"global"}, \code{"hermite"} and \code{"sequential"}) give rows of sum one, but some entries
+#' of the estimated \eqn{\Pi_{t/n}} may be negative. They are set to zero and the rows
+#' renormalized when the transition matrices are used (see \code{\link{transition_matrix}});
+#' \code{print()} gives their proportion. If an observed transition has then the probability 0,
+#' the log-likelihood is \code{-Inf} and a warning is given (see \code{\link{logLik.sdmm}}).
+#'
+#' Contexts never observed. The sequences give no information on the transition probabilities from
+#' a context \eqn{u} that they do not contain, which is frequent for high orders. For all the
+#' methods, its row is uniform, \eqn{\Pi_{t/n}(u, v) = 1/|E|}, it is not counted in the
+#' number of parameters, and a warning names these contexts (component \code{unseen}). For a
+#' context observed at too few positions to determine the spline, the least squares estimators give
+#' the solution of minimal deviation from the uniform law, and only the dimension determined by the
+#' data is counted. The order is limited in practice by the default initial law, the stationary
+#' law of the words of length \eqn{k}: see \code{\link{stationary_law}}.
 #'
 #' Several sequences (same conventions as \code{drimmR::fit_dmm}).
 #' The sequence \eqn{h}, \eqn{X_0, \ldots, X_{m_h}}, is the beginning (or the whole) of a
@@ -90,7 +115,7 @@
 #' sequence alone (with its size \eqn{n_h}) and averages the coefficients of the splines:
 #' mean of the transition matrices for the identity link, mean on
 #' the logit scale for \code{"softmax"}; each sequence must then be long enough to be fitted
-#' alone, and \code{npar} is the mean of the numbers of parameters of the fits. For instance,
+#' alone, a context is averaged over the sequences that contain it, and \code{npar} is the mean of the numbers of parameters of the fits. For instance,
 #' \code{fit_method = "sum", positions = "relative"} estimates the model of the setting (b3)
 #' from all the sequences at once. The fitted model has the length \eqn{n = \max_h n_h};
 #' \code{logLik()}, \code{cv_sdmm()} and \code{boot_sdmm()} use the size \eqn{n_h} of each
@@ -105,11 +130,14 @@
 #'   \code{"sequential"}).
 #' @param method \code{"bspline"} (default), \code{"global"}, \code{"hermite"},
 #'   \code{"sequential"}, \code{"em"} or \code{"softmax"}.
-#' @param knots Optional vector of interior knots in \eqn{(0,1)} (overrides \code{N}).
+#' @param knots Optional vector of interior knots in \eqn{(0,1)} (overrides \code{N}; a repeated
+#'   value counts once).
 #' @param smoothness Order \eqn{r} of continuity at the knots for the B-spline methods
 #'   (default \eqn{d - 1}; \eqn{-1} gives independent polynomials on the segments).
-#' @param lambda Penalty parameter (\code{"bspline"} and \code{"softmax"}).
-#' @param pen_order Order of the difference penalty.
+#' @param lambda Penalty parameter (\code{"bspline"} and \code{"softmax"}; a warning is given for
+#'   the other methods, which do not use it).
+#' @param pen_order Order of the difference penalty, a positive integer. There is no penalty if it is
+#'   not smaller than the dimension \eqn{p} of the spline space.
 #' @param nar Number of back-and-forth sweeps (\code{"hermite"}, \code{"sequential"}).
 #' @param update For \code{"hermite"} and \code{"sequential"}: \code{"two-sided"} (default; each
 #'   knot is re-estimated with its two adjacent segments, block Gauss-Seidel algorithm), or \code{"one-sided"} (original version, one adjacent
@@ -125,6 +153,7 @@
 #' @param subset Optional logical vector, one value per transition (transitions \eqn{X_{t-k}
 #'   \cdots X_{t-1} \to X_t}, \eqn{t = k, \ldots, n}, of the sequences in turn): only the
 #'   transitions with \code{TRUE} are used for the estimation (used by \code{\link{cv_sdmm}}).
+#'   Missing values are refused.
 #' @param positions \code{"absolute"} (default for \code{fit_method = "sum"}) or
 #'   \code{"relative"} (default for \code{fit_method = "mean"}): normalization of the
 #'   positions of several sequences of different lengths. Ignored if \code{model_length} is
@@ -137,15 +166,18 @@
 #'   one). Give either \code{positions} or \code{model_length}; see Details.
 #' @param ... Former names of the arguments, still accepted: \code{init.estim}, \code{fit.method},
 #'   \code{pen.order} and \code{model.size} (now \code{model_length}). Anything else is an error.
-#' @param control List: \code{maxit} (default 1000) and \code{tol} (default 1e-9) for
-#'   the iterative algorithms.
+#' @param control List: \code{maxit} (maximal number of iterations, default 1000) and \code{tol}
+#'   (relative change of the criterion, default 1e-9) for the methods \code{"em"} and
+#'   \code{"softmax"}. A warning is given if \code{maxit} is reached.
 #'
 #' @return An object of class \code{sdmm}: a list with components \code{states},
 #'   \code{order}, \code{length} (\eqn{n}), \code{N}, \code{alpha} (knots),
 #'   \code{degree}, \code{smoothness}, \code{method}, \code{link}, \code{basis},
-#'   \code{coef} (array \eqn{p \times |E| \times |E|^k} of the coefficients in the basis),
+#'   \code{coef} (array \eqn{p \times |E| \times |E|^k} of the coefficients in the basis, see
+#'   \code{\link{coef.sdmm}}),
 #'   \code{npar} (number of free parameters, or effective number for penalized
-#'   estimators), \code{loglik}, \code{nobs} (number of states of the sequences, used by BIC, as
+#'   estimators; the contexts never observed are not counted), \code{unseen} (these contexts),
+#'   \code{converged} (\code{"em"} and \code{"softmax"}), \code{loglik}, \code{nobs} (number of states of the sequences, used by BIC, as
 #'   in \code{drimmR}), \code{init.estim}, \code{rcond}
 #'   (reciprocal condition numbers of the linear systems), \code{criterion}
 #'   (least squares criterion along the iterations, \code{"hermite"}), \code{positions}
@@ -161,7 +193,7 @@
 #'
 #' \insertRef{EilersMarx1996}{sdrimmR}
 #' @seealso \code{\link{select_sdmm}}, \code{\link{transition_matrix}},
-#'   \code{\link{plot.sdmm}}
+#'   \code{\link{plot.sdmm}}, \code{\link{coef.sdmm}}
 #' @export
 #' @examples
 #' data(lambda)
@@ -208,14 +240,21 @@ fit_sdmm <- function(sequences, order, states, N = 4, degree = 3,
   positions <- match.arg(positions, c("absolute", "relative"))
   .check_states(states)
   sequences <- .check_sequences(sequences, states)
-  if (!.is_valid_integer(order) || order < 0) stop("'order' must be a non-negative integer")
+  .check_order(order, states)
   if (!.is_valid_integer(degree) || degree < 0) stop("'degree' must be a non-negative integer")
   if (!is.numeric(lambda) || length(lambda) != 1 || !is.finite(lambda) || lambda < 0)
     stop("'lambda' must be a finite number >= 0")
   if (!.is_valid_integer(nar) || nar < 1 || nar > 1e5)
     stop("'nar' must be a positive integer (at most 1e5)")
-  ctrl <- utils::modifyList(list(maxit = 1000L, tol = 1e-9), control)
+  if (!.is_valid_integer(pen_order) || pen_order < 1) stop("'pen_order' must be a positive integer")
+  ctrl <- .check_control(control)
+  init_estim <- .match_init(init_estim)
+  if (is.numeric(init_estim)) .check_init(init_estim, length(states)^order, name = "init_estim")
   force(smoothness)
+  if (lambda > 0 && !(method %in% c("bspline", "softmax"))) {
+    warning("'lambda' is not used by method '", method, "'")
+    lambda <- 0
+  }
   s <- length(states)
   nctx <- s^order
   ## sizes n_h of the chains of which the sequences are the beginning: the transition into X_t
@@ -240,15 +279,15 @@ fit_sdmm <- function(sequences, order, states, N = 4, degree = 3,
     smoothness <- 1L
   }
   if (method == "global") smoothness <- degree - 1L
-  if (!.is_valid_integer(smoothness) || smoothness < -1 || smoothness > degree - 1)
-    stop("'smoothness' must be an integer in -1, ..., degree - 1")
+  .check_smoothness(smoothness, degree)
   if (method == "global" && degree == 0) smoothness <- -1L
 
   dat <- .prepare_data(sequences, states, order)
   if (is.null(dat) || nrow(dat) == 0) stop("No transition observed")
   if (!is.null(subset)) {
-    if (!is.logical(subset) || length(subset) != nrow(dat))
-      stop("'subset' must be a logical vector with one value per transition (", nrow(dat), ")")
+    if (!is.logical(subset) || length(subset) != nrow(dat) || anyNA(subset))
+      stop("'subset' must be a logical vector with one value per transition (", nrow(dat),
+           "), without missing values")
     dat <- dat[subset, , drop = FALSE]
     if (nrow(dat) == 0) stop("No transition in 'subset'")
   }
@@ -258,7 +297,12 @@ fit_sdmm <- function(sequences, order, states, N = 4, degree = 3,
   yy <- dat$y - 1L
   ctxn <- .get_mers(order, states)
   link <- "identity"
-  rcond <- NULL; crit <- NULL; edf <- NULL; iter <- NULL
+  rcond <- NULL; crit <- NULL; edf <- NULL; iter <- NULL; converged <- NULL
+  ## contexts observed in the sequences: the others have uniform transition probabilities,
+  ## whatever the method, and are not counted in the number of parameters
+  seen <- tabulate(cc + 1L, nctx) > 0
+  .warn_unseen(ctxn[!seen], "in the sequences (uniform transition probabilities, ",
+               "not counted in the number of parameters)")
   # homogeneous frequencies of each context (starting values)
   freq <- matrix(0.5, nctx, s)
   tab <- table(factor(cc, levels = 0:(nctx - 1)), factor(yy, levels = 0:(s - 1)))
@@ -275,47 +319,62 @@ fit_sdmm <- function(sequences, order, states, N = 4, degree = 3,
   legendre <- method == "bspline" && N == 1L && lambda == 0
   if (legendre) basis$type <- "legendre"
   pdim <- .spline_dim(N, degree, smoothness)
+  ## number of free parameters of each context without penalty: dimension of the spline space,
+  ## or less if the positions at which the context is observed do not determine the spline
+  ranks <- function() {
+    st <- if (N == 1L) cpp_ls_stats_legendre(cc, yy, x, degree, nctx, s)
+          else cpp_ls_stats_local(cc, yy, x, .full_knots(alpha, degree, smoothness), degree + 1L, nctx, s)
+    cpp_ls_solve(st$G, st$R, matrix(0, pdim, pdim), 0, rep(0, pdim))$edf
+  }
 
   if (method == "global") {
     res <- cpp_global_power(cc, yy, x, alpha, degree, nctx, s)
     coef <- res$coef
     rcond <- res$rcond
-    if (any(rcond < 1e-10))
+    edf <- ranks()
+    rcond[!seen] <- NA
+    ## (a singular system due to a context observed at too few positions is not a problem of
+    ## conditioning of the power basis)
+    full <- round(edf) == pdim
+    if (any(rcond[full] < 1e-10))
       warning("Method 'global': ill-conditioned system (reciprocal condition number ",
-              signif(min(rcond), 2), "), the estimates may be inaccurate; ",
+              signif(min(rcond[full]), 2), "), the estimates may be inaccurate; ",
               "use method = \"bspline\" (B-splines, or Legendre polynomials for N = 1)")
-    npar <- nctx * (s - 1) * pdim
+    npar <- round((s - 1) * sum(edf))
   } else if (method == "hermite") {
     res <- cpp_hermite(cc, yy, x, alpha, nctx, s, as.integer(nar),
                        as.integer(update == "two-sided"), freq)
     coef <- res$coef
     crit <- res$criterion
-    npar <- nctx * (s - 1) * pdim
+    edf <- ranks()
+    npar <- round((s - 1) * sum(edf))
   } else if (method == "sequential") {
     res <- cpp_sequential(cc, yy, x, alpha, nctx, s, as.integer(nar),
                           as.integer(update == "two-sided"))
     coef <- res$coef
     rcond <- res$rcond
-    npar <- nctx * (s - 1) * pdim
+    rcond[!seen] <- NA
+    edf <- ranks()
+    npar <- round((s - 1) * sum(edf))
   } else {
-    ## method "bspline": B-splines evaluated locally (memory independent of the number of
-    ## segments); EM and softmax use the design matrix
+    ## method "bspline": B-splines evaluated locally, without the n x p design matrix used by
+    ## EM and softmax (the p x p Gram matrix of each context is stored in full)
     D <- if (method == "bspline") NULL else .design(basis, x)
     p <- if (is.null(D)) pdim else ncol(D)
     P <- .penalty_matrix(p, pen_order)
     if (method == "bspline") {
       st <- if (legendre) cpp_ls_stats_legendre(cc, yy, x, degree, nctx, s)
             else cpp_ls_stats_local(cc, yy, x, .full_knots(alpha, degree, smoothness), degree + 1L, nctx, s)
-      sol <- cpp_ls_solve(st$G, st$R, P, lambda)
+      sol <- cpp_ls_solve(st$G, st$R, P, lambda, .basis_one(basis))
       coef <- sol$theta
       rcond <- sol$rcond
+      rcond[!seen] <- NA
       edf <- sol$edf
       npar <- (s - 1) * sum(edf)
       if (lambda == 0) npar <- round(npar)
     } else if (method == "em") {
-      if (lambda > 0) warning("'lambda' is not used by method 'em'")
       st <- cpp_ls_stats(cc, yy, D, nctx, s)
-      th0 <- cpp_ls_solve(st$G, st$R, P, 1e-6 * max(1, max(st$G)))$theta
+      th0 <- cpp_ls_solve(st$G, st$R, P, 1e-6 * max(1, max(st$G)), .basis_one(basis))$theta
       th0 <- pmax(th0, 1e-3)
       for (u in seq_len(nctx)) {
         m <- matrix(th0[, , u], p, s)
@@ -324,7 +383,9 @@ fit_sdmm <- function(sequences, order, states, N = 4, degree = 3,
       res <- cpp_em(cc, yy, D, th0, as.integer(ctrl$maxit), ctrl$tol)
       coef <- res$theta
       iter <- res$iter
-      npar <- nctx * (s - 1) * p
+      converged <- all(res$conv == 1)
+      edf <- ranks()
+      npar <- round((s - 1) * sum(edf))
     } else {
       link <- "softmax"
       b0 <- array(0, c(p, s, nctx))
@@ -336,8 +397,12 @@ fit_sdmm <- function(sequences, order, states, N = 4, degree = 3,
       coef <- res$beta
       edf <- res$edf
       iter <- res$iter
+      converged <- all(res$conv == 1)
       npar <- sum(edf)
     }
+    if (isFALSE(converged))
+      .warn("maxit", "Method '", method, "': no convergence after ", ctrl$maxit, " iterations for ",
+            sum(res$conv != 1), " of the ", nctx, " contexts; increase 'control$maxit'")
   }
   coef <- array(coef, dim = dim(coef),
                 dimnames = list(.basis_names(basis), states, ctxn))
@@ -354,9 +419,21 @@ fit_sdmm <- function(sequences, order, states, N = 4, degree = 3,
                           positions = positions, seqlengths = seqlengths,
                           model.sizes = as.integer(sizes), fit.method = fit_method,
                           rcond = rcond, criterion = crit, iter = iter,
-                          init.estim = NULL),
+                          converged = converged, unseen = ctxn[!seen], control = ctrl,
+                          init.type = if (is.numeric(init_estim)) "given" else init_estim,
+                          subset = subset, init.estim = NULL),
                      class = "sdmm")
   .finish_sdmm(model, dat, x, sequences, init_estim)
+}
+
+## Argument 'init_estim': one of the names (possibly abbreviated) or a numeric vector
+.match_init <- function(init_estim) {
+  if (is.numeric(init_estim)) return(init_estim)
+  types <- c("stationary", "mle", "freq", "prod", "unif")
+  if (!is.character(init_estim) || length(init_estim) != 1L || is.na(pmatch(init_estim, types)))
+    stop("'init_estim' must be a probability vector or one of ",
+         paste0("\"", types, "\"", collapse = ", "), call. = FALSE)
+  types[pmatch(init_estim, types)]
 }
 
 ## Log-likelihood, least squares criterion, GCV, negative entries and initial law of a fitted
@@ -369,6 +446,7 @@ fit_sdmm <- function(sequences, order, states, N = 4, degree = 3,
   P <- .trans_rows(model, x, dat$ctx)
   pt <- P[cbind(seq_len(nrow(dat)), dat$y)]
   model$loglik <- if (any(pt <= 0)) -Inf else sum(log(pt))
+  if (any(pt <= 0)) .warn_loglik(sum(pt <= 0))
   ## least squares criterion (residual sum of squares) and generalized cross-validation
   Praw <- if (link == "identity") .trans_rows(model, x, dat$ctx, raw = TRUE) else P
   Praw[cbind(seq_len(nrow(dat)), dat$y)] <- Praw[cbind(seq_len(nrow(dat)), dat$y)] - 1
@@ -387,6 +465,13 @@ fit_sdmm <- function(sequences, order, states, N = 4, degree = 3,
   ## log-likelihood of the initial k-words (as in drimmR)
   model$loglik <- model$loglik + sum(.init_loglik(model, sequences))
   model
+}
+
+.warn_loglik <- function(nzero) {
+  .warn("loglik", "The log-likelihood is -Inf (AIC and BIC are infinite): ", nzero, " observed transition",
+        if (nzero > 1L) "s have" else " has", " an estimated probability 0, a negative estimate being set ",
+        "to 0. Compare such models with the criterion \"GCV\" or cv_sdmm(), or use fewer parameters ",
+        "or method = \"em\" or \"softmax\"")
 }
 
 ## Proportion of negative entries of the raw (identity link) transition matrices
@@ -446,20 +531,38 @@ fit_sdmm <- function(sequences, order, states, N = 4, degree = 3,
   H <- length(sequences)
   dat <- .prepare_data(sequences, states, order)
   if (is.null(dat) || nrow(dat) == 0) stop("No transition observed")
-  if (!is.null(subset) && (!is.logical(subset) || length(subset) != nrow(dat)))
-    stop("'subset' must be a logical vector with one value per transition (", nrow(dat), ")")
+  if (!is.null(subset) && (!is.logical(subset) || length(subset) != nrow(dat) || anyNA(subset)))
+    stop("'subset' must be a logical vector with one value per transition (", nrow(dat),
+         "), without missing values")
   fits <- lapply(seq_len(H), function(h) tryCatch(
-    fit_sdmm(sequences[h], order, states, N = N, degree = degree, method = method,
+    .muffle(fit_sdmm(sequences[h], order, states, N = N, degree = degree, method = method,
             knots = knots, smoothness = smoothness, lambda = lambda, pen_order = pen_order,
             nar = nar, update = update,
             init_estim = if (is.numeric(init_estim)) init_estim else "unif",
             subset = if (is.null(subset)) NULL else subset[dat$seq == h],
-            control = ctrl, model_length = sizes[h]),
+            control = ctrl, model_length = sizes[h])),
     error = function(e) stop("fit_method = \"mean\": sequence ", h,
                              " cannot be fitted alone (", conditionMessage(e),
                              "); use fit_method = \"sum\"", call. = FALSE)))
   model <- fits[[1]]
-  model$coef[] <- Reduce(`+`, lapply(fits, function(f) f$coef)) / H
+  ## mean over the sequences in which the context is observed (uniform row if there is none)
+  words <- dimnames(model$coef)[[3]]
+  obs <- vapply(fits, function(f) !(words %in% f$unseen), logical(length(words)))
+  obs <- matrix(obs, length(words), H)
+  model$unseen <- words[rowSums(obs) == 0]
+  .warn_unseen(model$unseen, "in the sequences (uniform transition probabilities, ",
+               "not counted in the number of parameters)")
+  obs[rowSums(obs) == 0, ] <- TRUE
+  for (u in seq_along(words))
+    model$coef[, , u] <- Reduce(`+`, lapply(fits[obs[u, ]], function(f) f$coef[, , u])) / sum(obs[u, ])
+  if (!is.null(model$converged)) {
+    conv <- vapply(fits, function(f) f$converged, logical(1))
+    model$converged <- all(conv)
+    if (!all(conv))
+      .warn("maxit", "Method '", method, "': no convergence after ", ctrl$maxit, " iterations for the ",
+            "sequence(s) ", paste(which(!conv), collapse = ", "), "; increase 'control$maxit'")
+  }
+  model$init.type <- if (is.numeric(init_estim)) "given" else init_estim
   model$npar <- mean(vapply(fits, function(f) f$npar, numeric(1)))
   model$edf <- NULL
   model$rcond <- NULL; model$criterion <- NULL; model$iter <- NULL
@@ -471,6 +574,7 @@ fit_sdmm <- function(sequences, order, states, N = 4, degree = 3,
   model$positions <- positions
   model$fit.method <- "mean"
   model$init.estim <- NULL
+  model$subset <- subset
   if (!is.null(subset)) dat <- dat[subset, , drop = FALSE]
   model$nobs <- if (is.null(subset)) sum(lengths(sequences)) else nrow(dat)
   .finish_sdmm(model, dat, .normalized_positions(dat, sizes), sequences, init_estim)

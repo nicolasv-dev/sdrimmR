@@ -129,7 +129,7 @@ test_that("stationary bands and long simulations (by blocks)", {
   m <- fit_sdmm(lambda[1:5001], 1, E, N = 2)
   bs <- boot_sdmm(m, B = 3, type = "stationary", positions = c(0, 2500, 5000), seed = 1)
   expect_equal(unname(bs$estimate[2, ]), unname(stationary_law(m, 2500)), tolerance = 1e-12)
-  m2 <- fit_sdmm(lambda, 2, E, N = 2, positions = "relative")
+  m2 <- suppressWarnings(fit_sdmm(lambda, 2, E, N = 2, positions = "relative"))
   x <- simulate(m2, sequence_size = 250000, seed = 5)
   expect_length(x, 250000)
   f <- fit_sdmm(x, 2, E, N = 2, positions = "relative")

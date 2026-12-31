@@ -14,14 +14,18 @@ segment, and the pieces are glued with continuous derivatives at the knots:
 With `N = 1` the polynomial DMM is recovered; with `d = 0`, the chain is
 homogeneous on each segment.
 
-These matrix splines define a new family of drifting Markov models, of any order
-and on any finite alphabet. With stochastic coefficient matrices `Theta_j`, the
+These models were introduced in the thesis of Vergne (2008), for any order and any
+finite alphabet. With stochastic coefficient matrices `Theta_j`, the
 transition matrix at each position is a mixture of a few stochastic matrices with
 local B-spline weights: it is stochastic by construction, it stays stochastic
 when knots are inserted, and it follows local features (peaks, changes of
-composition) that a single polynomial smooths out. The least squares estimators
-have a closed form with banded systems, so thousands of segments can be fitted
-on a bacterial genome in seconds.
+composition) that a single polynomial of low degree smooths out. The method `"em"`
+imposes this constraint. The least squares estimators (the default) do not: they
+have a closed form and give rows of sum one, but some estimated probabilities may be
+negative, and are then set to 0 (the proportion is printed). Their computing time is
+linear in the length of the sequences, and a few hundred segments can be fitted on a
+bacterial genome in seconds; beyond a thousand segments, time and memory grow at least as
+the square of their number.
 
 Three models are available: **SpM** (degree `d`, derivatives of order
 `0, ..., d-1` continuous) and two parametrizations of the cubic splines with a
@@ -61,7 +65,7 @@ transition_matrix(b, 10000)
 
 # model selection on the number of segments (AIC / BIC)
 sel <- select_sdmm(x, 1, E, N = 1:6, method = "bspline")
-sel$table
+sel
 
 # penalized maximum likelihood (P-splines with a logistic link)
 s <- fit_sdmm(x, 1, E, N = 20, method = "softmax", lambda = 100)
@@ -110,3 +114,6 @@ Questions, bug reports and suggestions are welcome as issues on
 Vergne, N. (2008). Drifting Markov models with polynomial drift and applications to DNA
 sequences. *Statistical Applications in Genetics and Molecular Biology*, 7(1).
 <https://doi.org/10.2202/1544-6115.1326>
+
+Vergne, N. (2008). *Chaînes de Markov régulées et approximation de Poisson pour l'analyse de
+séquences biologiques*. PhD thesis, Université d'Évry Val d'Essonne.

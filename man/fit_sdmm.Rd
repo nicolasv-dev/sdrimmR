@@ -64,14 +64,17 @@ fitsdmm(
 \item{method}{\code{"bspline"} (default), \code{"global"}, \code{"hermite"},
 \code{"sequential"}, \code{"em"} or \code{"softmax"}.}
 
-\item{knots}{Optional vector of interior knots in \eqn{(0,1)} (overrides \code{N}).}
+\item{knots}{Optional vector of interior knots in \eqn{(0,1)} (overrides \code{N}; a repeated
+value counts once).}
 
 \item{smoothness}{Order \eqn{r} of continuity at the knots for the B-spline methods
 (default \eqn{d - 1}; \eqn{-1} gives independent polynomials on the segments).}
 
-\item{lambda}{Penalty parameter (\code{"bspline"} and \code{"softmax"}).}
+\item{lambda}{Penalty parameter (\code{"bspline"} and \code{"softmax"}; a warning is given for
+the other methods, which do not use it).}
 
-\item{pen_order}{Order of the difference penalty.}
+\item{pen_order}{Order of the difference penalty, a positive integer. There is no penalty if it is
+not smaller than the dimension \eqn{p} of the spline space.}
 
 \item{nar}{Number of back-and-forth sweeps (\code{"hermite"}, \code{"sequential"}).}
 
@@ -95,10 +98,12 @@ given; see Details.}
 
 \item{subset}{Optional logical vector, one value per transition (transitions \eqn{X_{t-k}
 \cdots X_{t-1} \to X_t}, \eqn{t = k, \ldots, n}, of the sequences in turn): only the
-transitions with \code{TRUE} are used for the estimation (used by \code{\link{cv_sdmm}}).}
+transitions with \code{TRUE} are used for the estimation (used by \code{\link{cv_sdmm}}).
+Missing values are refused.}
 
-\item{control}{List: \code{maxit} (default 1000) and \code{tol} (default 1e-9) for
-the iterative algorithms.}
+\item{control}{List: \code{maxit} (maximal number of iterations, default 1000) and \code{tol}
+(relative change of the criterion, default 1e-9) for the methods \code{"em"} and
+\code{"softmax"}. A warning is given if \code{maxit} is reached.}
 
 \item{fit_method}{For several sequences, \code{"sum"} (default, criteria summed over the
 sequences) or \code{"mean"} (mean of the estimators of the sequences); see Details.}
@@ -115,9 +120,11 @@ one). Give either \code{positions} or \code{model_length}; see Details.}
 An object of class \code{sdmm}: a list with components \code{states},
   \code{order}, \code{length} (\eqn{n}), \code{N}, \code{alpha} (knots),
   \code{degree}, \code{smoothness}, \code{method}, \code{link}, \code{basis},
-  \code{coef} (array \eqn{p \times |E| \times |E|^k} of the coefficients in the basis),
+  \code{coef} (array \eqn{p \times |E| \times |E|^k} of the coefficients in the basis, see
+  \code{\link{coef.sdmm}}),
   \code{npar} (number of free parameters, or effective number for penalized
-  estimators), \code{loglik}, \code{nobs} (number of states of the sequences, used by BIC, as
+  estimators; the contexts never observed are not counted), \code{unseen} (these contexts),
+  \code{converged} (\code{"em"} and \code{"softmax"}), \code{loglik}, \code{nobs} (number of states of the sequences, used by BIC, as
   in \code{drimmR}), \code{init.estim}, \code{rcond}
   (reciprocal condition numbers of the linear systems), \code{criterion}
   (least squares criterion along the iterations, \code{"hermite"}), \code{positions}
@@ -138,7 +145,7 @@ default, \eqn{\alpha_i = i/N}) and \eqn{u \in E^k} a context. On the segment
 \eqn{[\alpha_{i-1}, \alpha_i]}, \eqn{t/n \mapsto \Pi_{t/n}(u, \cdot)} is a polynomial
 of degree \eqn{d} and the pieces are glued with continuity of the derivatives of
 order \eqn{0, \ldots, r} at the knots (\eqn{r = d - 1} by default). With \eqn{N = 1},
-the polynomial DMM of Vergne (2008) (\code{drimmR::fitdmm}) is recovered.
+the polynomial DMM of Vergne (2008) (\code{fit_dmm()} in \pkg{drimmR}, \code{fitdmm()} before its version 1.2.1) is recovered.
 All criteria decouple over the contexts \eqn{u}. The estimators are:
 \describe{
   \item{\code{"global"}}{least squares \eqn{\sum_t \sum_v (\Pi_{t/n}(u,v) - 1_{X_t = v})^2 1_{u}}
@@ -175,19 +182,44 @@ All criteria decouple over the contexts \eqn{u}. The estimators are:
     (\code{basis$type} is then \code{"legendre"}): the least squares system is well
     conditioned for any degree, whereas it becomes ill conditioned in the power and
     Bernstein bases beyond a degree of about 10. The B-spline basis, being local, stays
-    well conditioned for any number of segments.}
+    well conditioned for any number of segments. The computing time is linear in the length of
+    the sequences. It is not linear in the number of segments: the \eqn{p \times p} Gram matrix
+    (\eqn{p = N + d} for \eqn{r = d - 1}) of each context is stored in full, and the effective
+    number of parameters needs \eqn{p} linear systems, so that the memory grows as \eqn{p^2} and the
+    time faster than \eqn{p^2} for large \eqn{p}. A few hundred segments cost
+    less than a second, a thousand about one second, for four states and \eqn{k = 1}.}
   \item{\code{"em"}}{maximum likelihood under the constraints that the B-spline
     coefficient matrices \eqn{\Theta_j} are stochastic: since the B-splines are
     non-negative and sum to one, \eqn{\Pi_{t/n} = \sum_j B_j(t/n) \Theta_j} is then a
-    mixture of stochastic matrices, hence always a transition matrix. EM algorithm.}
+    mixture of stochastic matrices, hence always a transition matrix. EM algorithm; a warning
+    is given if it has not converged after \code{control$maxit} iterations.}
   \item{\code{"softmax"}}{penalized maximum likelihood with a multinomial
     logistic link: \eqn{\Pi_{t/n}(u, \cdot) = \mathrm{softmax}(\sum_j B_j(t/n)
     \beta_j(u, \cdot))} (last state as reference), penalty
-    \eqn{\lambda/2 \sum_v \beta_{\cdot v}' P \beta_{\cdot v}}. Newton-Raphson.}
+    \eqn{\lambda/2 \sum_v \beta_{\cdot v}' P \beta_{\cdot v}}. Newton-Raphson. The
+    coefficients of the last state being 0, the penalty applies to the logarithms of the ratios
+    \eqn{\Pi_{t/n}(u, v) / \Pi_{t/n}(u, w)}, \eqn{w} the last state of \code{states}. With
+    \eqn{\lambda > 0}, the penalized fit, its effective number of parameters, AIC and BIC
+    therefore depend on the choice of the reference state, i.e., on the last element of
+    \code{states}; without penalty, they do not. Keep the same order of the states for all the
+    models that are compared.}
 }
-For the least squares estimators (identity link), negative entries of the
-estimated \eqn{\Pi_{t/n}} are set to zero and the rows renormalized when the
-transition matrices are used; see \code{\link{transition_matrix}}.
+
+Negative estimates. The least squares estimators (identity link, methods \code{"bspline"},
+\code{"global"}, \code{"hermite"} and \code{"sequential"}) give rows of sum one, but some entries
+of the estimated \eqn{\Pi_{t/n}} may be negative. They are set to zero and the rows
+renormalized when the transition matrices are used (see \code{\link{transition_matrix}});
+\code{print()} gives their proportion. If an observed transition has then the probability 0,
+the log-likelihood is \code{-Inf} and a warning is given (see \code{\link{logLik.sdmm}}).
+
+Contexts never observed. The sequences give no information on the transition probabilities from
+a context \eqn{u} that they do not contain, which is frequent for high orders. For all the
+methods, its row is uniform, \eqn{\Pi_{t/n}(u, v) = 1/|E|}, it is not counted in the
+number of parameters, and a warning names these contexts (component \code{unseen}). For a
+context observed at too few positions to determine the spline, the least squares estimators give
+the solution of minimal deviation from the uniform law, and only the dimension determined by the
+data is counted. The order is limited in practice by the default initial law, the stationary
+law of the words of length \eqn{k}: see \code{\link{stationary_law}}.
 
 Several sequences (same conventions as \code{drimmR::fit_dmm}).
 The sequence \eqn{h}, \eqn{X_0, \ldots, X_{m_h}}, is the beginning (or the whole) of a
@@ -215,7 +247,7 @@ sums the criteria over the sequences; \code{"mean"} fits each
 sequence alone (with its size \eqn{n_h}) and averages the coefficients of the splines:
 mean of the transition matrices for the identity link, mean on
 the logit scale for \code{"softmax"}; each sequence must then be long enough to be fitted
-alone, and \code{npar} is the mean of the numbers of parameters of the fits. For instance,
+alone, a context is averaged over the sequences that contain it, and \code{npar} is the mean of the numbers of parameters of the fits. For instance,
 \code{fit_method = "sum", positions = "relative"} estimates the model of the setting (b3)
 from all the sequences at once. The fitted model has the length \eqn{n = \max_h n_h};
 \code{logLik()}, \code{cv_sdmm()} and \code{boot_sdmm()} use the size \eqn{n_h} of each
@@ -260,7 +292,7 @@ logLik(m_b4, list(x1, x2))
 }
 \seealso{
 \code{\link{select_sdmm}}, \code{\link{transition_matrix}},
-  \code{\link{plot.sdmm}}
+  \code{\link{plot.sdmm}}, \code{\link{coef.sdmm}}
 }
 \author{
 Nicolas Vergne

@@ -8,9 +8,10 @@ cpp_ls_stats <- function(ctx, y, D, nctx, s) {
 }
 
 #' Penalized least squares solution (G_u + lambda P) theta_u = R_u (internal)
+#' one: coefficients of the constant function 1 in the basis (P * one = 0)
 #' @noRd
-cpp_ls_solve <- function(G, R, P, lambda) {
-    .Call(`_sdrimmR_cpp_ls_solve`, G, R, P, lambda)
+cpp_ls_solve <- function(G, R, P, lambda, one) {
+    .Call(`_sdrimmR_cpp_ls_solve`, G, R, P, lambda, one)
 }
 
 #' Global estimation of a spline DMM in the power basis (internal)

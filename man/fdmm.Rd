@@ -17,7 +17,8 @@ fdmm(states, order, length, Pi, init = NULL)
 \item{length}{Model length \eqn{n}.}
 
 \item{Pi}{A function of \eqn{x \in [0,1]} returning a \eqn{|E|^k \times |E|}
-stochastic matrix.}
+stochastic matrix; it is checked at 11 equally spaced positions \eqn{x}, then at each
+position used.}
 
 \item{init}{Law of the first \eqn{k}-word (default: stationary law of \eqn{\Pi_{(k-1)/n}}).}
 

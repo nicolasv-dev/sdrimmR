@@ -79,7 +79,7 @@ test_that("two-sided Hermite back-and-forth sweeps converge to the C1 least squa
 })
 
 test_that("one-sided back-and-forth sweeps are unstable", {
-  h <- fit_sdmm(x, 1, E, N = 4, method = "hermite", nar = 5, update = "one-sided")
+  h <- suppressWarnings(fit_sdmm(x, 1, E, N = 4, method = "hermite", nar = 5, update = "one-sided"))
   cr <- h$criterion[1, ]
   expect_gt(cr[length(cr)], 100 * cr[1])
 })

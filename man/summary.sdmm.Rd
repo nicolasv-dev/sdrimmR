@@ -12,8 +12,9 @@
 \item{...}{Not used.}
 }
 \value{
-A list with the log-likelihood, the number of parameters, AIC, BIC and
-  numerical diagnostics.
+A list of class \code{summary.sdmm} with the log-likelihood, the number of parameters,
+  AIC, BIC, GCV and numerical diagnostics. For a model given by \code{\link{sdmm}}, which has no
+  training sequences, the log-likelihood and the criteria are \code{NA}.
 }
 \description{
 Log-likelihood, number of parameters, information criteria (AIC, BIC, GCV) and

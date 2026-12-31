@@ -51,8 +51,8 @@ frequencies of \code{type = "states"}).}
 
 \item{compare}{Optional named list of other models (drawn with other colours).}
 
-\item{contexts}{Indices of the contexts (\code{type = "transitions"}; default: all, at
-most 4).}
+\item{contexts}{Contexts, given by their indices or by the words (\code{type =
+"transitions"}; default: all, at most 4).}
 
 \item{init}{Law of the first \eqn{k}-word for \code{\link{state_probabilities}}.}
 

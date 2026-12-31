@@ -10,14 +10,14 @@ pi_distance(x, y, type = c("L2", "L1"), positions = NULL, contexts = NULL)
 pidistance(x, y, type = c("L2", "L1"), positions = NULL, contexts = NULL)
 }
 \arguments{
-\item{x, y}{Objects of class \code{sdmm} or \code{fdmm} with the same states, order
-and length.}
+\item{x, y}{Objects of class \code{sdmm} or \code{fdmm} with the same states and order.}
 
 \item{type}{\code{"L2"} (default) or \code{"L1"}.}
 
-\item{positions}{Positions \eqn{T} (default: 1001 equally spaced positions).}
+\item{positions}{Positions \eqn{T} of the model \code{x} (default: 1001 equally spaced
+positions of \eqn{\{k, \ldots, n\}}).}
 
-\item{contexts}{Contexts used (default: all).}
+\item{contexts}{Contexts used, given by their indices or by the words (default: all).}
 }
 \value{
 A list: \code{mean} (overall distance) and \code{by.position}.
@@ -29,6 +29,11 @@ Mean distance between the transition matrices of two models (an
   with \eqn{q = 2} (\code{"L2"}) or \eqn{q = 1} (\code{"L1"}).
 }
 \details{
+The models are compared at the same relative positions: the matrix of \code{x} at the
+  position \eqn{t}, \eqn{\hat\Pi_{t/n}}, with the matrix of \code{y} at the same fraction
+  \eqn{t/n} of its own length. Two models of different lengths with the same splines are thus at
+  distance 0.
+
 \code{pidistance()} is the former name of \code{pi_distance()}, kept as an alias for
   compatibility with \pkg{sdrimmR} 0.2.0.
 }

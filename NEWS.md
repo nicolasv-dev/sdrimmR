@@ -7,6 +7,32 @@
   `pen_order`, and `model_length` instead of `model.size`. The former names are still accepted
   (also in `cv_sdmm()` and `select_sdmm()`), and the components of the fitted models are
   unchanged.
+* `boot_sdmm()` repeats all the settings of the fit: a common size `model_length` larger than the
+  sequences, the initial law `init_estim`, the options `control` and `subset` were lost (error,
+  or bands of another model). It refuses the models given by `sdmm()`.
+* Contexts never observed: same rule for all the methods. Their transition probabilities are
+  uniform, they are not counted in the number of parameters, and one warning names them
+  (component `unseen`). With the least squares methods, their rows were null, so that the laws
+  along the sequence did not sum to one, and they were counted by some methods only. With
+  `fit_method = "mean"`, a context is averaged over the sequences that contain it.
+* Warnings when the log-likelihood is `-Inf` (observed transition with an estimated probability 0,
+  a negative estimate being set to 0) and when `"em"` or `"softmax"` stops at `control$maxit`
+  (component `converged`). `cv_sdmm()` gives the number of held-out transitions with predicted
+  probability 0, and its help the value `1e-300` that replaces it in the logarithmic score.
+* Help of `"softmax"`: the penalty applies to the logarithms of the ratios to the last state, so
+  that the penalized fit and its AIC depend on the choice of the reference state.
+* `simulate()` and `boot_sdmm()`: `seed` no longer changes the state of the random generator after
+  the call; `simulate()` and `logLik()` refuse unknown arguments.
+* `pi_distance()` compares two models of different lengths at the same relative positions; it
+  compared the same positions `t`, i.e., different fractions of the drift.
+* `select_sdmm()` returns an object of class `"selectsdmm"` (still a list with `table` and `best`),
+  with a `print()` method. `summary()` works for the models given by `sdmm()`. New help page of
+  `coef()`; `print()` tells that a polynomial DMM is computed in the Legendre basis; `sdmm()`
+  accepts the array returned by `coef()`.
+* Argument checks: `knots`, `pen_order`, `subset`, `control`, `init_estim`, `order` (too many
+  contexts), `positions`, `contexts`; `fdmm()` and `sdmm()` check their matrices and `init`.
+* The help no longer says that time and memory do not depend on, or are linear in, the number of
+  segments: the least squares are linear in the length of the sequences only.
 
 # sdrimmR 0.3.1
 
@@ -57,8 +83,8 @@
   log-likelihood (`logLik()`), the simulation (any length) and the bootstrap follow.
 * `method = "bspline"`: the B-splines are evaluated locally in C++ (Cox-de Boor recursion, only
   the `degree + 1` non-zero ones at each position) for the estimation and for the transition
-  matrices, instead of building the `n x p` design matrix: thousands of segments can be used on
-  a bacterial genome (memory independent of `N`; banded linear systems).
+  matrices, instead of building the `n x p` design matrix, whose size made a few hundred segments
+  impractical on a bacterial genome (the `p x p` Gram matrices are still stored in full).
 * Least squares criteria: every fit stores its residual sum of squares (`rss`) and its generalized
   cross-validation criterion (`gcv`); `selectsdmm(criterion = "GCV")` selects the least squares
   estimators with the criterion they minimize; `cvsdmm()` also returns the root mean squared

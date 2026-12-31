@@ -16,6 +16,12 @@
 #'   that do not depend on a number of parameters, and can be used to compare models of any kind
 #'   (penalized or not, or other models predicting the transitions).
 #'
+#'   With the least squares estimators, a held-out transition may have a predicted probability 0
+#'   (negative estimate set to 0). The probabilities are then replaced by \eqn{10^{-300}} in the
+#'   logarithmic score, i.e., each of these transitions costs about 691: the score stays finite,
+#'   but it is dominated by them. Their number is given (\code{by.fold$zeros}, and by
+#'   \code{print()} if it is not 0); the quadratic score is then the one to use.
+#'
 #' @param sequences A character vector or a list of character vectors.
 #' @param order Order \eqn{k}.
 #' @param states The state space.
@@ -27,7 +33,8 @@
 #' @return A list of class \code{cvsdmm}: \code{logscore} (sum of the logarithmic scores, i.e.,
 #'   out-of-sample log-likelihood of the transitions), \code{brier} (mean quadratic score per
 #'   transition), \code{rmse} (root mean squared error of prediction, in units of probability:
-#'   \eqn{\sqrt{brier / |E|}}), \code{by.fold} (data frame), \code{K}, \code{blocklength} and \code{fold}
+#'   \eqn{\sqrt{brier / |E|}}), \code{by.fold} (data frame: number of transitions, scores and
+#'   number \code{zeros} of transitions with predicted probability 0), \code{K}, \code{blocklength} and \code{fold}
 #'   (fold of each transition).
 #' @author Nicolas Vergne
 #' @seealso \code{\link{fit_sdmm}}, \code{\link{select_sdmm}}
@@ -44,6 +51,7 @@ cv_sdmm <- function(sequences, order, states, K = 10, blocklength = NULL, ...) {
   .check_states(states)
   sequences <- .check_sequences(sequences, states)
   if (!.is_valid_integer(K) || K < 2) stop("'K' must be an integer >= 2")
+  .check_order(order, states)
   dat <- .prepare_data(sequences, states, order)
   if (is.null(dat) || nrow(dat) == 0) stop("No transition observed")
   if (is.null(blocklength)) blocklength <- max(1L, floor(nrow(dat) / (20 * K)))
@@ -58,10 +66,13 @@ cv_sdmm <- function(sequences, order, states, K = 10, blocklength = NULL, ...) {
   fold <- (blk - 1L) %% K + 1L
   lens <- lengths(sequences)
   n <- max(lens) - 1L
-  by <- data.frame(fold = seq_len(K), ntrans = 0L, logscore = NA_real_, brier = NA_real_)
+  by <- data.frame(fold = seq_len(K), ntrans = 0L, logscore = NA_real_, brier = NA_real_, zeros = 0L)
+  unseen <- character(0); notconv <- 0L
   for (f in seq_len(K)) {
     test <- fold == f
-    m <- fit_sdmm(sequences, order, states, subset = !test, ...)
+    m <- .muffle(fit_sdmm(sequences, order, states, subset = !test, ...))
+    unseen <- union(unseen, m$unseen)
+    notconv <- notconv + isFALSE(m$converged)
     d <- dat[test, , drop = FALSE]
     xx <- .normalized_positions(d, if (is.null(m$model.sizes)) .eval_sizes(m, sequences)
                                    else m$model.sizes)
@@ -69,9 +80,13 @@ cv_sdmm <- function(sequences, order, states, K = 10, blocklength = NULL, ...) {
     pv <- P[cbind(seq_len(nrow(d)), d$y)]
     Y <- matrix(0, nrow(d), length(states)); Y[cbind(seq_len(nrow(d)), d$y)] <- 1
     by$ntrans[f] <- nrow(d)
+    by$zeros[f] <- sum(pv <= 0)
     by$logscore[f] <- sum(log(pmax(pv, 1e-300)))
     by$brier[f] <- sum((P - Y)^2)
   }
+  .warn_unseen(unseen, "in at least one training set (uniform transition probabilities)")
+  if (notconv > 0)
+    warning("no convergence for ", notconv, " of the ", K, " folds; increase 'control$maxit'")
   brier <- sum(by$brier) / sum(by$ntrans)
   structure(list(logscore = sum(by$logscore), brier = brier, rmse = sqrt(brier / length(states)),
                  by.fold = by, K = K, blocklength = blocklength, fold = fold),
@@ -85,6 +100,9 @@ print.cvsdmm <- function(x, ...) {
   cat("Blocked cross-validation (", x$K, " folds, blocks of ", x$blocklength,
       " transitions)\n", sep = "")
   cat("  logarithmic score (out-of-sample log-likelihood):", format(x$logscore, digits = 10), "\n")
+  if (sum(x$by.fold$zeros) > 0)
+    cat("    (", sum(x$by.fold$zeros), " transitions with predicted probability 0, replaced by 1e-300)\n",
+        sep = "")
   cat("  quadratic (Brier) score per transition:", format(x$brier, digits = 6), "\n")
   cat("  root mean squared error of prediction:", format(x$rmse, digits = 6), "\n")
   invisible(x)

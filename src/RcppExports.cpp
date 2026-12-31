@@ -27,8 +27,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // cpp_ls_solve
-List cpp_ls_solve(const arma::cube& G, const arma::cube& R, const arma::mat& P, double lambda);
-RcppExport SEXP _sdrimmR_cpp_ls_solve(SEXP GSEXP, SEXP RSEXP, SEXP PSEXP, SEXP lambdaSEXP) {
+List cpp_ls_solve(const arma::cube& G, const arma::cube& R, const arma::mat& P, double lambda, const arma::vec& one);
+RcppExport SEXP _sdrimmR_cpp_ls_solve(SEXP GSEXP, SEXP RSEXP, SEXP PSEXP, SEXP lambdaSEXP, SEXP oneSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -36,7 +36,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< const arma::cube& >::type R(RSEXP);
     Rcpp::traits::input_parameter< const arma::mat& >::type P(PSEXP);
     Rcpp::traits::input_parameter< double >::type lambda(lambdaSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_ls_solve(G, R, P, lambda));
+    Rcpp::traits::input_parameter< const arma::vec& >::type one(oneSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_ls_solve(G, R, P, lambda, one));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -239,7 +240,7 @@ END_RCPP
 
 static const R_CallMethodDef CallEntries[] = {
     {"_sdrimmR_cpp_ls_stats", (DL_FUNC) &_sdrimmR_cpp_ls_stats, 5},
-    {"_sdrimmR_cpp_ls_solve", (DL_FUNC) &_sdrimmR_cpp_ls_solve, 4},
+    {"_sdrimmR_cpp_ls_solve", (DL_FUNC) &_sdrimmR_cpp_ls_solve, 5},
     {"_sdrimmR_cpp_global_power", (DL_FUNC) &_sdrimmR_cpp_global_power, 7},
     {"_sdrimmR_cpp_hermite_design", (DL_FUNC) &_sdrimmR_cpp_hermite_design, 2},
     {"_sdrimmR_cpp_hermite", (DL_FUNC) &_sdrimmR_cpp_hermite, 9},

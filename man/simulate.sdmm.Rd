@@ -14,7 +14,8 @@
 
 \item{nsim}{Number of sequences.}
 
-\item{seed}{Optional random seed.}
+\item{seed}{Optional random seed. As for the methods of \pkg{stats}, the state of the random
+generator is then restored after the simulation.}
 
 \item{sequence_size}{Number of simulated states, i.e., length of the simulated sequences
 \eqn{X_0, \ldots, X_m} (\eqn{m + 1} letters; default \eqn{n + 1}, the length of the
@@ -22,7 +23,7 @@ model), as in \code{drimmR}. For a model
 fitted with \code{positions = "relative"}, any length can be simulated: the whole drift
 \eqn{x \in [0, 1]} is then spread over the simulated sequence.}
 
-\item{...}{Not used.}
+\item{...}{Not used: an unknown argument is an error.}
 }
 \value{
 A character vector (\code{nsim = 1}) or a list of character vectors.

@@ -16,7 +16,8 @@ localFrequencies(sequences, states, order, window = 2000, positions = NULL)
 
 \item{order}{Order \eqn{k}.}
 
-\item{window}{Width of the window (number of positions).}
+\item{window}{Width of the window (number of positions; an even width is increased by one, the
+window being centred).}
 
 \item{positions}{Positions at which the frequencies are computed.}
 }

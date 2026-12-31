@@ -27,7 +27,8 @@ bootsdmm(
 )
 }
 \arguments{
-\item{x}{An object of class \code{sdmm} returned by \code{\link{fit_sdmm}}.}
+\item{x}{An object of class \code{sdmm} returned by \code{\link{fit_sdmm}}. A model given by
+\code{\link{sdmm}} is refused, because it has no estimation method to repeat.}
 
 \item{B}{Number of bootstrap replicates.}
 
@@ -41,7 +42,7 @@ bootsdmm(
 
 \item{level}{Confidence level of the pointwise bands.}
 
-\item{seed}{Optional random seed.}
+\item{seed}{Optional random seed; the state of the random generator is then restored.}
 
 \item{...}{Not used.}
 }
@@ -54,7 +55,8 @@ An object of class \code{bootsdmm}: a list with \code{estimate}, \code{lower} an
 \description{
 Simulates \code{B} sets of sequences from a fitted model (same number and
   lengths of sequences as the data), refits the model with the same settings (number of
-  segments, degree, method, penalty, positions) and returns pointwise percentile bands for
+  segments, degree, method, penalty, positions, sizes \code{model_length} of the chains,
+  initial law, options of the algorithms) and returns pointwise percentile bands for
   the marginal probabilities \eqn{P(X_t = v)} or for the transition probabilities
   \eqn{\Pi_{t/n}(u, v)}.
 }
@@ -63,6 +65,11 @@ The number of segments and the penalty are kept fixed: the bands describe the
   variability of the estimator for the selected model, not the uncertainty of the model
   selection. Each replicate costs one simulation and one fit; for long sequences, the fast
   least squares estimators (\code{method = "bspline"}) are a good choice.
+
+  The initial law is estimated again on each replicate by the method \code{init_estim} of the
+  fit; if it was given as a vector, it is kept fixed. A context never observed in a replicate has
+  uniform transition probabilities in the refitted model (see \code{\link{fit_sdmm}}), which
+  widens the bands: the number of such replicates is given by a warning.
 
 \code{bootsdmm()} is the former name of \code{boot_sdmm()}, kept as an alias for
   compatibility with \pkg{sdrimmR} 0.2.0.

@@ -33,7 +33,8 @@ transitions divided by \eqn{20 K}, i.e., 20 blocks per fold).}
 A list of class \code{cvsdmm}: \code{logscore} (sum of the logarithmic scores, i.e.,
   out-of-sample log-likelihood of the transitions), \code{brier} (mean quadratic score per
   transition), \code{rmse} (root mean squared error of prediction, in units of probability:
-  \eqn{\sqrt{brier / |E|}}), \code{by.fold} (data frame), \code{K}, \code{blocklength} and \code{fold}
+  \eqn{\sqrt{brier / |E|}}), \code{by.fold} (data frame: number of transitions, scores and
+  number \code{zeros} of transitions with predicted probability 0), \code{K}, \code{blocklength} and \code{fold}
   (fold of each transition).
 }
 \description{
@@ -50,6 +51,12 @@ For a held-out transition \eqn{u \to v} at position \eqn{t} with predicted row
   squares criterion of the estimators evaluated on new data. Both are criteria of prediction
   that do not depend on a number of parameters, and can be used to compare models of any kind
   (penalized or not, or other models predicting the transitions).
+
+  With the least squares estimators, a held-out transition may have a predicted probability 0
+  (negative estimate set to 0). The probabilities are then replaced by \eqn{10^{-300}} in the
+  logarithmic score, i.e., each of these transitions costs about 691: the score stays finite,
+  but it is dominated by them. Their number is given (\code{by.fold$zeros}, and by
+  \code{print()} if it is not 0); the quadratic score is then the one to use.
 
 \code{cvsdmm()} is the former name of \code{cv_sdmm()}, kept as an alias for
   compatibility with \pkg{sdrimmR} 0.2.0.

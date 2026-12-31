@@ -33,6 +33,11 @@ Stationary law of the homogeneous Markov chain of \eqn{k}-words with
   transition matrix \eqn{\Pi_{t/n}}.
 }
 \details{
+The law is computed by solving a linear system of size \eqn{|E|^k}: it is immediate for
+  the usual orders, takes about 30 seconds for 4096 words (order 6 with four states), and is
+  refused beyond 5000 words. If the stationary law is not unique, the uniform law is returned
+  with a warning.
+
 \code{getStationaryLaw()} is the former name of \code{stationary_law()}, kept as an alias for
   compatibility with \pkg{sdrimmR} 0.2.0.
 }

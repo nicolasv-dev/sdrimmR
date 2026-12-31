@@ -2,6 +2,7 @@
 % Please edit documentation in R/select.R, R/zzz-aliases.R
 \name{select_sdmm}
 \alias{select_sdmm}
+\alias{print.selectsdmm}
 \alias{selectsdmm}
 \title{Selection of the Number of Segments and of the Penalty}
 \usage{
@@ -15,6 +16,8 @@ select_sdmm(
   criterion = c("BIC", "AIC", "GCV"),
   ...
 )
+
+\method{print}{selectsdmm}(x, ...)
 
 selectsdmm(
   sequences,
@@ -50,10 +53,12 @@ which do not maximize the likelihood), used to choose the best model.}
 \code{method}, ...).
 With \code{N = 1} and a vector of degrees, the polynomial DMM of \code{drimmR} is
 selected.}
+
+\item{x}{An object of class \code{selectsdmm}.}
 }
 \value{
-A list: \code{table} (data frame with one row per fit) and \code{best} (the
-  best fitted model).
+A list of class \code{selectsdmm}, with a \code{print} method: \code{table} (data frame
+  with one row per fit), \code{best} (the best fitted model) and \code{criterion}.
 }
 \description{
 Fits spline DMMs for a grid of numbers of segments \code{N} and of
@@ -61,13 +66,23 @@ Fits spline DMMs for a grid of numbers of segments \code{N} and of
   AIC and BIC of each fit.
 }
 \details{
+With the penalized estimators, \code{npar} is an effective number of parameters. For
+  \code{method = "softmax"} with \code{lambda > 0}, the penalized fit, hence its AIC and BIC,
+  depends on the choice of the reference state (the last one of \code{states}): compare models
+  fitted with the same order of the states; see \code{\link{fit_sdmm}}.
+
+  A least squares fit that gives the probability 0 to an observed transition has infinite AIC
+  and BIC, and is thus never selected by these criteria if another one is finite; a warning gives
+  the number of such fits.
+
 \code{selectsdmm()} is the former name of \code{select_sdmm()}, kept as an alias for
   compatibility with \pkg{sdrimmR} 0.2.0.
 }
 \examples{
 data(lambda)
 sel <- select_sdmm(lambda[1:20001], 1, c("a", "c", "g", "t"), N = 1:4)
-sel$table
+sel
+sel$best
 }
 \author{
 Nicolas Vergne

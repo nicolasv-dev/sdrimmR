@@ -24,3 +24,12 @@ One panel per state \eqn{v}: estimate and pointwise bootstrap band of
   \eqn{P(X_t = v)} (\code{type = "states"}) or of \eqn{\Pi_{t/n}(u, v)} for one context
   \code{u} (\code{type = "transitions"}).
 }
+\examples{
+data(lambda)
+m <- fit_sdmm(lambda[1:5001], 1, c("a", "c", "g", "t"), N = 2)
+b <- boot_sdmm(m, B = 10, type = "transitions", seed = 1)
+plot(b, context = "g")
+}
+\seealso{
+\code{\link{boot_sdmm}}
+}

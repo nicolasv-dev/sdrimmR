@@ -14,7 +14,7 @@ slidingFrequencies(sequence, states, window = 1000)
 
 \item{states}{The state space.}
 
-\item{window}{Length of the centred window.}
+\item{window}{Length of the centred window (an even length is increased by one).}
 }
 \value{
 A \code{length(sequence)} \eqn{\times |E|} matrix of frequencies

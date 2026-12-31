@@ -18,7 +18,7 @@
 \item{sequences}{Optional: a character vector or a list of character vectors. If missing,
 the training sequences of a fitted model.}
 
-\item{...}{Not used.}
+\item{...}{Not used: an unknown argument is an error.}
 }
 \value{
 \code{logLik}: an object of class \code{"logLik"} with attributes \code{df},
@@ -35,6 +35,12 @@ Methods of the generic functions \code{logLik} and \code{nobs} of the
   summed over the sequences, where \eqn{\mu} is the initial law of the model
   (\code{init_estim}), as in \pkg{drimmR}. The parameters of the initial law are
   not counted (with \code{init_estim = "stationary"}, the default, there are none).
+
+  With the least squares estimators, an observed transition may have an estimated probability
+  0 (negative estimate set to 0): the log-likelihood is then \code{-Inf}, AIC and BIC are
+  infinite, and a warning is given. Such models can be compared by the criterion GCV (see
+  \code{\link{select_sdmm}}) or by cross-validation (\code{\link{cv_sdmm}}); the methods
+  \code{"em"} and \code{"softmax"} always give a finite log-likelihood.
 }
 \details{
 The returned object has the class \code{"logLik"}, so the functions

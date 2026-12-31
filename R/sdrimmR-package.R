@@ -14,14 +14,16 @@
 #' \deqn{\Pi_{t/n} = \sum_{j=1}^{p} B_j(t/n)\, \Theta_j}
 #' where \eqn{B_1, \ldots, B_p} is a basis of the spline space.
 #'
-#' With the identity link, the coefficients \eqn{\Theta_j} are stochastic matrices: at each
-#' position, the transition matrix is a mixture of a few stochastic matrices with local
-#' weights, so it is stochastic by construction, and it stays stochastic when knots are
-#' inserted. Polynomial DMMs are the special case \eqn{N = 1}.
+#' With stochastic matrices \eqn{\Theta_j}, the transition matrix is at each position a mixture of
+#' a few stochastic matrices with local weights, so it is stochastic by construction, and it
+#' stays stochastic when knots are inserted. The estimators do not all impose this constraint:
+#' \code{"em"} does; the least squares estimators (the default) only give rows of sum one, and
+#' their negative entries, if any, are set to 0 (see \code{\link{fit_sdmm}}); \code{"softmax"}
+#' gives stochastic matrices by another link. Polynomial DMMs are the special case \eqn{N = 1}.
 #'
 #' The main function is \code{\link{fit_sdmm}}. It provides the least squares estimators of
 #' the models SpM, SpH and Spl of Vergne (2008, thesis, chapter "Splines")
-#' (methods \code{"global"}, \code{"hermite"} and \code{"sequential"}) and three other estimators
+#' (methods \code{"global"}, \code{"hermite"} and \code{"sequential"}) and three other methods
 #' (\code{"bspline"}: penalized least squares in a B-spline basis, \code{"em"}:
 #' maximum likelihood under stochasticity constraints, \code{"softmax"}: penalized
 #' maximum likelihood with a multinomial logistic link).
@@ -30,7 +32,7 @@
 #' data(lambda)
 #' E <- c("a", "c", "g", "t")
 #' sel <- select_sdmm(lambda[1:20001], 1, E, N = 1:4, criterion = "AIC")
-#' sel$table
+#' sel
 #' plot(sel$best, sequences = lambda[1:20001], window = 1000)
 #'
 #' @references

@@ -5,6 +5,95 @@
   is.numeric(num) && length(num) == 1L && is.finite(num) && num == round(num)
 }
 
+## Order k of the chain: non-negative integer, with a number of contexts that can be handled
+.check_order <- function(order, states) {
+  if (!.is_valid_integer(order) || order < 0) stop("'order' must be a non-negative integer", call. = FALSE)
+  if (length(states)^(order + 1) > 1e6)
+    stop("'order' is too high: ", length(states), "^", order, " contexts of ", length(states),
+         " transition probabilities (at most 1e6 probabilities)", call. = FALSE)
+  invisible(TRUE)
+}
+
+## Probability vector of length 'size', law of the first k-word
+.check_init <- function(init, size, words = NULL, name = "init") {
+  if (!is.numeric(init) || length(init) != size)
+    stop("Length of '", name, "' is not equal to: number of states ^ order (", size, ")", call. = FALSE)
+  if (anyNA(init) || any(init < 0) || abs(sum(init) - 1) > 1e-8)
+    stop("'", name, "' must be a probability vector", call. = FALSE)
+  init <- as.numeric(init)
+  names(init) <- words
+  init
+}
+
+## Stochastic matrix nctx x s
+.check_stochastic <- function(M, nctx, s, name) {
+  if (!is.numeric(M) || length(dim(M)) != 2L || !all(dim(M) == c(nctx, s)))
+    stop(name, " must be a ", nctx, " x ", s, " matrix", call. = FALSE)
+  if (any(!is.finite(M)) || any(M < -1e-8) || any(abs(rowSums(M) - 1) > 1e-6))
+    stop(name, " is not a stochastic matrix (non-negative entries, rows of sum one)", call. = FALSE)
+  invisible(TRUE)
+}
+
+## Positions t in {0, ..., n}
+.check_positions <- function(positions, n) {
+  if (!is.numeric(positions) || length(positions) == 0L || any(!is.finite(positions)) ||
+      any(positions != round(positions)) || any(positions < 0 | positions > n))
+    stop("'positions' must be integers in 0, ..., ", n, call. = FALSE)
+  invisible(TRUE)
+}
+
+.check_smoothness <- function(smoothness, degree) {
+  if (!.is_valid_integer(smoothness) || smoothness < -1 || smoothness > degree - 1)
+    stop("'smoothness' must be an integer in -1, ..., degree - 1", call. = FALSE)
+  invisible(TRUE)
+}
+
+## Options of the iterative algorithms
+.check_control <- function(control) {
+  if (!is.list(control) || (length(control) > 0L && is.null(names(control))) ||
+      !all(names(control) %in% c("maxit", "tol")))
+    stop("'control' must be a list with the components 'maxit' and 'tol'", call. = FALSE)
+  ctrl <- utils::modifyList(list(maxit = 1000L, tol = 1e-9), control)
+  if (!.is_valid_integer(ctrl$maxit) || ctrl$maxit < 1 || ctrl$maxit > .Machine$integer.max)
+    stop("'control$maxit' must be a positive integer", call. = FALSE)
+  if (!is.numeric(ctrl$tol) || length(ctrl$tol) != 1L || !is.finite(ctrl$tol) || ctrl$tol <= 0)
+    stop("'control$tol' must be a positive number", call. = FALSE)
+  ctrl
+}
+
+## Warnings with a class, so that the functions that fit many models (boot_sdmm(), cv_sdmm(),
+## select_sdmm()) replace the repeated ones by a single message
+.warn <- function(class, ...) {
+  warning(structure(class = c(paste0("sdrimmR_", class), "warning", "condition"),
+                    list(message = paste0(...), call = NULL)))
+}
+.muffle <- function(expr) {
+  classes <- paste0("sdrimmR_", c("unseen", "loglik", "maxit", "stationary"))
+  withCallingHandlers(expr, warning = function(w) {
+    if (inherits(w, classes)) invokeRestart("muffleWarning")
+  })
+}
+.warn_unseen <- function(words, ...) {
+  if (length(words) == 0L) return(invisible())
+  .warn("unseen", length(words), " context", if (length(words) > 1L) "s", " never observed ", ...,
+        ": ", paste(utils::head(words, 10L), collapse = ", "), if (length(words) > 10L) ", ...")
+}
+
+## Evaluates 'expr' after set.seed(seed), then restores the state of the random generator, as
+## the methods of stats::simulate() do; nothing special if 'seed' is NULL
+.with_seed <- function(seed, expr) {
+  if (is.null(seed)) return(expr)
+  if (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed))
+    stop("'seed' must be a number", call. = FALSE)
+  env <- globalenv()
+  old <- if (exists(".Random.seed", envir = env, inherits = FALSE))
+    get(".Random.seed", envir = env, inherits = FALSE)
+  on.exit(if (is.null(old)) rm(".Random.seed", envir = env)
+          else assign(".Random.seed", old, envir = env))
+  set.seed(seed)
+  expr
+}
+
 ## All words of length k over 'states', last letter varying fastest
 ## (word = x_{t-k} ... x_{t-1}, consistent with .context_index)
 .get_mers <- function(k, states) {
@@ -32,7 +121,7 @@
 .check_states <- function(states) {
   if (is.null(states) || !is.character(states))
     stop("The state space 'states' is a character vector with no default value")
-  if (length(unique(states)) != length(states) || length(states) < 2)
+  if (anyNA(states) || length(unique(states)) != length(states) || length(states) < 2)
     stop("'states' must be a vector of at least two unique elements")
   invisible(TRUE)
 }
@@ -91,11 +180,7 @@
   if (order == 0L) return(NULL)
   words <- .get_mers(order, states)
   if (is.numeric(init_estim)) {
-    if (length(init_estim) != s^order)
-      stop("Length of 'init_estim' is not equal to: number of states ^ order")
-    if (any(init_estim < 0) || abs(sum(init_estim) - 1) > 1e-8)
-      stop("'init_estim' must be a probability vector")
-    init <- init_estim
+    init <- .check_init(init_estim, s^order, name = "init_estim")
   } else {
     init_estim <- match.arg(init_estim, c("mle", "freq", "prod", "stationary", "unif"))
     if (init_estim == "stationary") return(NULL)   # computed in fit_sdmm() once the model is fitted
