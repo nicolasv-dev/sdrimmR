@@ -1,6 +1,6 @@
 #!/bin/sh
 # Compile the JOSS paper with the JOSS template of the R package rticles
-# (same layout as the smmR and gdrimmR papers: sidebar, logo, citation box).
+# (same layout as the smmR paper: sidebar, logo, citation box).
 # The figure ecoli.pdf is produced by: Rscript check_outputs.R /path/to/ecoli.fa
 # (or copied from the JSS paper, fig/ecoli.pdf: same computation)
 cd "$(dirname "$0")"

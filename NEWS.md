@@ -40,8 +40,8 @@
 
 # sdrimmR 0.2.0
 
-* New arguments `fit.method` and `model.size` of `fitsdmm()`, as in `drimmR::fitdmm()` and
-  `gdrimmR::fitgdmm()`: the transition into `X_t` of the sequence `h` has the position
+* New arguments `fit.method` and `model.size` of `fitsdmm()`, as in `drimmR::fitdmm()`:
+  the transition into `X_t` of the sequence `h` has the position
   `t / n_h`, with `n_h` given by `positions` (`"absolute"`: length of the longest sequence
   minus one; `"relative"`: length of the sequence minus one) or by `model.size` (one size
   common to all the sequences, possibly larger than the longest one, or one size per
@@ -78,7 +78,7 @@
   `smmR`: `logLik(m)` (training sequences) or `logLik(m, sequences)` (any sequences; one value
   per sequence in the attribute `by.sequence`), `AIC()`, `BIC()`, `nobs()`; `AIC(m1, m2)` gives the
   usual table. The functions `loglik()`, `aic()` and `bic()` are removed: they had the same names
-  as those of `drimmR` and `gdrimmR`, which masked each other.
+  as those of `drimmR`, which masked each other.
 * `simulate()`: argument `sequence_size` (number of simulated states, `m + 1` for `X_0, ..., X_m`),
   as in `drimmR`; it replaces `model_size`.
 * Examples for all exported functions; more tests.
@@ -90,7 +90,7 @@
   `"two-sided"` (convergent back-and-forth sweeps); `"one-sided"` (thesis version) is kept for comparison.
 
 * `plot()` draws one panel per state: marginal probabilities `P(X_t = v)` with sliding window
-  frequencies (`type = "states"`, default, as in gdrimmR) or transition probabilities with local
+  frequencies (`type = "states"`, default) or transition probabilities with local
   transition frequencies (`type = "transitions"`); other models can be overlaid (`compare`).
 * `slidingFrequencies()`.
 * Fixed `localFrequencies()` (wrong frequencies for some contexts).

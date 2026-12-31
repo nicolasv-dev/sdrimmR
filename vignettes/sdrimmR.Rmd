@@ -177,7 +177,7 @@ plot(fit, type = "transitions", truth = truth, sequences = z, window = 1000,
 # Local peaks on the phage lambda
 
 By default, `plot()` shows for each state $v$ the probability $P(X_t = v)$ along the sequence,
-with the frequencies in sliding windows (grey), as in `gdrimmR`. With many knots and a moderate
+with the frequencies in sliding windows (grey). With many knots and a moderate
 penalty (selected by AIC), a spline DMM follows the local peaks of the composition of the phage
 lambda, which the polynomial DMM smooths out:
 
@@ -215,7 +215,7 @@ end of sequences of different lengths (genes, UTRs, replichores, ...). A relativ
 simulate sequences of any length. More generally, `model_length` gives the size of the chain of
 which each sequence is the beginning (one common size, or one size per sequence), and
 `fit_method = "mean"` fits each sequence alone and averages the estimators instead of summing
-the criteria (`fit_method = "sum"`, default), as in `drimmR` and `gdrimmR`.
+the criteria (`fit_method = "sum"`, default), as in `drimmR`.
 
 ```{r relative}
 seqs <- list(lambda[1:20001], lambda[20002:30001], lambda[30002:48502])

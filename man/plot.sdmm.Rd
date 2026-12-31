@@ -76,7 +76,7 @@ Two kinds of plots, with one panel per state:
   \item{\code{type = "states"} (default):}{for each state \eqn{v}, the marginal
     probability \eqn{P(X_t = v)} along the sequence (see \code{\link{state_probabilities}}),
     compared with the frequencies of \eqn{v} in sliding windows of an observed sequence
-    (grey), as in package \pkg{gdrimmR};}
+    (grey);}
   \item{\code{type = "transitions"}:}{for each context \eqn{u} (rows) and each state
     \eqn{v} (columns), the transition probability \eqn{t \mapsto \Pi_{t/n}(u, v)},
     compared with the local transition frequencies (grey points, see

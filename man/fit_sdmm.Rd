@@ -189,7 +189,7 @@ For the least squares estimators (identity link), negative entries of the
 estimated \eqn{\Pi_{t/n}} are set to zero and the rows renormalized when the
 transition matrices are used; see \code{\link{transition_matrix}}.
 
-Several sequences (same conventions as \code{drimmR::fitdmm} and \code{gdrimmR::fitgdmm}).
+Several sequences (same conventions as \code{drimmR::fit_dmm}).
 The sequence \eqn{h}, \eqn{X_0, \ldots, X_{m_h}}, is the beginning (or the whole) of a
 drifting Markov chain of size \eqn{n_h \geq m_h}, and the transition into \eqn{X_t} has
 the position \eqn{x = t / n_h}; the positions are real numbers of \eqn{[0, 1]}, they need
