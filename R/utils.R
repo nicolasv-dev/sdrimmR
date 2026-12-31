@@ -86,30 +86,30 @@
 }
 
 ## Initial law of the first k-word
-.init_law <- function(init.estim, sequences, states, order) {
+.init_law <- function(init_estim, sequences, states, order) {
   s <- length(states)
   if (order == 0L) return(NULL)
   words <- .get_mers(order, states)
-  if (is.numeric(init.estim)) {
-    if (length(init.estim) != s^order)
-      stop("Length of 'init.estim' is not equal to: number of states ^ order")
-    if (any(init.estim < 0) || abs(sum(init.estim) - 1) > 1e-8)
-      stop("'init.estim' must be a probability vector")
-    init <- init.estim
+  if (is.numeric(init_estim)) {
+    if (length(init_estim) != s^order)
+      stop("Length of 'init_estim' is not equal to: number of states ^ order")
+    if (any(init_estim < 0) || abs(sum(init_estim) - 1) > 1e-8)
+      stop("'init_estim' must be a probability vector")
+    init <- init_estim
   } else {
-    init.estim <- match.arg(init.estim, c("mle", "freq", "prod", "stationary", "unif"))
-    if (init.estim == "stationary") return(NULL)   # computed in fit_sdmm() once the model is fitted
+    init_estim <- match.arg(init_estim, c("mle", "freq", "prod", "stationary", "unif"))
+    if (init_estim == "stationary") return(NULL)   # computed in fit_sdmm() once the model is fitted
     codes <- lapply(sequences, function(x) match(x, states) - 1L)
-    if (init.estim == "mle") {
+    if (init_estim == "mle") {
       first <- vapply(codes, function(x) .context_index(x, order, order, s), integer(1))
       init <- tabulate(first, nbins = s^order)
-    } else if (init.estim == "freq") {
+    } else if (init_estim == "freq") {
       all <- unlist(lapply(codes, function(x) {
         if (length(x) < order) return(integer(0))
         .context_index(x, order:length(x), order, s)
       }))
       init <- tabulate(all, nbins = s^order)
-    } else if (init.estim == "prod") {
+    } else if (init_estim == "prod") {
       f <- tabulate(unlist(codes) + 1L, nbins = s)
       f <- f / sum(f)
       g <- expand.grid(rep(list(f), order))
@@ -121,4 +121,53 @@
   }
   names(init) <- words
   init
+}
+
+## Former names of arguments, received in '...': their values are assigned to the new
+## arguments in the calling function. 'map' gives the new name of each former one; anything
+## else is an error.
+.former_args <- function(map, ...) {
+  dots <- list(...)
+  if (length(dots) == 0L) return(invisible())
+  env <- parent.frame()
+  nms <- names(dots)
+  if (is.null(nms)) nms <- rep("", length(dots))
+  bad <- !(nms %in% names(map))
+  if (any(bad))
+    stop("unused argument", if (sum(bad) > 1L) "s", ": ",
+         paste(ifelse(nzchar(nms[bad]), nms[bad], "(without name)"), collapse = ", "), call. = FALSE)
+  for (old in nms) {
+    new <- map[[old]]
+    if (!eval(call("missing", as.name(new)), env))
+      stop("give '", new, "' only ('", old, "' is its former name)", call. = FALSE)
+    assign(new, dots[[old]], envir = env)
+  }
+  invisible()
+}
+
+## Declares a method to the generic function of another package, now if this package is loaded
+## and each time it is loaded. Nothing is done if its installed version does not have the
+## generic function (an S3method() directive in NAMESPACE would then prevent the loading).
+.register_method <- function(package, generic, class, method) {
+  register <- function(...) {
+    ns <- asNamespace(package)
+    if (exists(generic, envir = ns, inherits = FALSE))
+      registerS3method(generic, class, method, envir = ns)
+  }
+  if (isNamespaceLoaded(package)) register()
+  setHook(packageEvent(package, "onLoad"), register)
+}
+
+.onLoad <- function(libname, pkgname) {
+  for (class in c("sdmm", "fdmm")) {
+    .register_method("drimmR", "transition_matrix", class, transition_matrix.sdmm)
+    .register_method("drimmR", "stationary_law", class, stationary_law.sdmm)
+  }
+}
+
+## Models of drimmR given to the generic functions of sdrimmR: the function of drimmR is called
+## (under its former name before drimmR 1.2.1)
+.drimmR_function <- function(name, former) {
+  exports <- getNamespaceExports("drimmR")
+  getExportedValue("drimmR", if (name %in% exports) name else former)
 }

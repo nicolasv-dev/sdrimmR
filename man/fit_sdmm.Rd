@@ -15,15 +15,16 @@ fit_sdmm(
   knots = NULL,
   smoothness = degree - 1,
   lambda = 0,
-  pen.order = 2,
+  pen_order = 2,
   nar = 10,
   update = c("two-sided", "one-sided"),
-  init.estim = "stationary",
+  init_estim = "stationary",
   positions = NULL,
   subset = NULL,
   control = list(),
-  fit.method = c("sum", "mean"),
-  model.size = NULL
+  fit_method = c("sum", "mean"),
+  model_length = NULL,
+  ...
 )
 
 fitsdmm(
@@ -36,15 +37,16 @@ fitsdmm(
   knots = NULL,
   smoothness = degree - 1,
   lambda = 0,
-  pen.order = 2,
+  pen_order = 2,
   nar = 10,
   update = c("two-sided", "one-sided"),
-  init.estim = "stationary",
+  init_estim = "stationary",
   positions = NULL,
   subset = NULL,
   control = list(),
-  fit.method = c("sum", "mean"),
-  model.size = NULL
+  fit_method = c("sum", "mean"),
+  model_length = NULL,
+  ...
 )
 }
 \arguments{
@@ -69,7 +71,7 @@ fitsdmm(
 
 \item{lambda}{Penalty parameter (\code{"bspline"} and \code{"softmax"}).}
 
-\item{pen.order}{Order of the difference penalty.}
+\item{pen_order}{Order of the difference penalty.}
 
 \item{nar}{Number of back-and-forth sweeps (\code{"hermite"}, \code{"sequential"}).}
 
@@ -77,7 +79,7 @@ fitsdmm(
 knot is re-estimated with its two adjacent segments, block Gauss-Seidel algorithm), or \code{"one-sided"} (original version, one adjacent
 segment; this version does not converge and is kept for comparison only).}
 
-\item{init.estim}{Initial law, i.e., law of the word \eqn{X_0 \cdots X_{k-1}} of the first
+\item{init_estim}{Initial law, i.e., law of the word \eqn{X_0 \cdots X_{k-1}} of the first
 \eqn{k} letters, as in \code{drimmR}: \code{"stationary"} (default: stationary law, on the
 words of length \eqn{k}, of \eqn{\Pi_{(k-1)/n}}, the transition matrix at the position of
 the last letter of the word, as in \code{drimmR}), \code{"mle"} (frequencies of the
@@ -86,9 +88,9 @@ first \eqn{k}-words of the sequences; a Dirac mass for a single sequence), \code
 letters), \code{"unif"} or a probability vector of length \eqn{|E|^k} (words in the order of
 \code{states}, last letter varying fastest).}
 
-\item{positions}{\code{"absolute"} (default for \code{fit.method = "sum"}) or
-\code{"relative"} (default for \code{fit.method = "mean"}): normalization of the
-positions of several sequences of different lengths. Ignored if \code{model.size} is
+\item{positions}{\code{"absolute"} (default for \code{fit_method = "sum"}) or
+\code{"relative"} (default for \code{fit_method = "mean"}): normalization of the
+positions of several sequences of different lengths. Ignored if \code{model_length} is
 given; see Details.}
 
 \item{subset}{Optional logical vector, one value per transition (transitions \eqn{X_{t-k}
@@ -98,13 +100,16 @@ transitions with \code{TRUE} are used for the estimation (used by \code{\link{cv
 \item{control}{List: \code{maxit} (default 1000) and \code{tol} (default 1e-9) for
 the iterative algorithms.}
 
-\item{fit.method}{For several sequences, \code{"sum"} (default, criteria summed over the
+\item{fit_method}{For several sequences, \code{"sum"} (default, criteria summed over the
 sequences) or \code{"mean"} (mean of the estimators of the sequences); see Details.}
 
-\item{model.size}{Size(s) of the drifting Markov chain(s) of which the sequences are the
+\item{model_length}{Size(s) of the drifting Markov chain(s) of which the sequences are the
 beginning: one integer \eqn{n} common to all the sequences (at least the length of the
 longest one minus one) or one integer \eqn{n_h} per sequence (at least its length minus
-one). Give either \code{positions} or \code{model.size}; see Details.}
+one). Give either \code{positions} or \code{model_length}; see Details.}
+
+\item{...}{Former names of the arguments, still accepted: \code{init.estim}, \code{fit.method},
+\code{pen.order} and \code{model.size} (now \code{model_length}). Anything else is an error.}
 }
 \value{
 An object of class \code{sdmm}: a list with components \code{states},
@@ -163,7 +168,7 @@ All criteria decouple over the contexts \eqn{u}. The estimators are:
     splines of degree \eqn{d} and smoothness \eqn{C^r}:
     \eqn{\Theta(u) = (G_u + \lambda P)^{-1} R_u}, where \eqn{G_u} is the Gram matrix of
     the B-splines, \eqn{R_u} the cross products with the indicators and \eqn{P} the
-    difference penalty of order \code{pen.order} (P-splines). With \eqn{\lambda = 0}
+    difference penalty of order \code{pen_order} (P-splines). With \eqn{\lambda = 0}
     and \eqn{r = d-1}, this is the same estimator as \code{"global"}, computed in a
     well conditioned basis. Rows sum to one. For a polynomial DMM (\eqn{N = 1}) without
     penalty, the estimator is computed in the orthonormal shifted Legendre basis
@@ -193,25 +198,25 @@ Vergne (2019):
 \describe{
   \item{(b1) complete sequences of chains of the same size:}{all the options coincide.}
   \item{(b2) incomplete sequences of chains of the same size \eqn{n}:}{absolute positions.
-    \code{positions = "absolute"} (default of \code{fit.method = "sum"}) takes for \eqn{n} the
+    \code{positions = "absolute"} (default of \code{fit_method = "sum"}) takes for \eqn{n} the
     length of the longest sequence minus one, as in \code{drimmR}: position \eqn{t} has the
     same meaning in all the sequences, and a sequence shorter than the longest one only
-    informs the beginning of the drift. \code{model.size = n} gives a larger common size.}
+    informs the beginning of the drift. \code{model_length = n} gives a larger common size.}
   \item{(b3) complete sequences of chains of different sizes:}{relative positions
-    \eqn{x = t / m_h}, \code{positions = "relative"} (default of \code{fit.method = "mean"}):
+    \eqn{x = t / m_h}, \code{positions = "relative"} (default of \code{fit_method = "mean"}):
     the drift is described on a common relative scale (beginning, middle, end) for sequences
     of different lengths, such as genes, UTRs or the two replichores of a bacterial
     chromosome.}
-  \item{(b4) incomplete sequences of chains of different, known sizes:}{\code{model.size =
+  \item{(b4) incomplete sequences of chains of different, known sizes:}{\code{model_length =
     c(n_1, ..., n_H)}.}
 }
-In each setting, the sequences are combined by \code{fit.method}: \code{"sum"} (default)
+In each setting, the sequences are combined by \code{fit_method}: \code{"sum"} (default)
 sums the criteria over the sequences; \code{"mean"} fits each
 sequence alone (with its size \eqn{n_h}) and averages the coefficients of the splines:
 mean of the transition matrices for the identity link, mean on
 the logit scale for \code{"softmax"}; each sequence must then be long enough to be fitted
 alone, and \code{npar} is the mean of the numbers of parameters of the fits. For instance,
-\code{fit.method = "sum", positions = "relative"} estimates the model of the setting (b3)
+\code{fit_method = "sum", positions = "relative"} estimates the model of the setting (b3)
 from all the sequences at once. The fitted model has the length \eqn{n = \max_h n_h};
 \code{logLik()}, \code{cv_sdmm()} and \code{boot_sdmm()} use the size \eqn{n_h} of each
 sequence (with one size per sequence, \code{logLik()} needs the sequences used for the fit,
@@ -238,9 +243,9 @@ x1 <- lambda[1:3001]; x2 <- lambda[5001:7001]
 E <- c("a", "c", "g", "t")
 m_abs  <- fit_sdmm(list(x1, x2), 1, E, N = 2)                         # (b2) n = 3000
 m_rel  <- fit_sdmm(list(x1, x2), 1, E, N = 2, positions = "relative") # (b3)
-m_mean <- fit_sdmm(list(x1, x2), 1, E, N = 2, fit.method = "mean")   # (b3), mean
-m_big  <- fit_sdmm(list(x1, x2), 1, E, N = 2, model.size = 6000)     # (b2) n = 6000
-m_b4   <- fit_sdmm(list(x1, x2), 1, E, N = 2, model.size = c(4000, 2500))  # (b4)
+m_mean <- fit_sdmm(list(x1, x2), 1, E, N = 2, fit_method = "mean")   # (b3), mean
+m_big  <- fit_sdmm(list(x1, x2), 1, E, N = 2, model_length = 6000)     # (b2) n = 6000
+m_b4   <- fit_sdmm(list(x1, x2), 1, E, N = 2, model_length = c(4000, 2500))  # (b4)
 m_b4$model.sizes
 sapply(list(absolute = m_abs, relative = m_rel, mean = m_mean, n6000 = m_big, b4 = m_b4),
        function(m) transition_matrix(m, pos = 0)["a", "a"])

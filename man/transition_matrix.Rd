@@ -8,15 +8,15 @@
 \alias{getTransitionMatrix}
 \title{Transition Matrix of a Drifting Markov Model at a Given Position}
 \usage{
-transition_matrix(x, pos, raw = FALSE)
+transition_matrix(x, pos, raw = FALSE, ...)
 
-\method{transition_matrix}{default}(x, pos, raw = FALSE)
+\method{transition_matrix}{default}(x, pos, raw = FALSE, ...)
 
-\method{transition_matrix}{sdmm}(x, pos, raw = FALSE)
+\method{transition_matrix}{sdmm}(x, pos, raw = FALSE, ...)
 
-\method{transition_matrix}{fdmm}(x, pos, raw = FALSE)
+\method{transition_matrix}{fdmm}(x, pos, raw = FALSE, ...)
 
-getTransitionMatrix(x, pos, raw = FALSE)
+getTransitionMatrix(x, pos, raw = FALSE, ...)
 }
 \arguments{
 \item{x}{An object of class \code{sdmm} or \code{fdmm}.}
@@ -26,6 +26,8 @@ getTransitionMatrix(x, pos, raw = FALSE)
 \item{raw}{For the least squares estimators: if \code{TRUE}, the matrix given by the
 spline, which may contain negative entries; if \code{FALSE} (default), negative
 entries are set to 0 and the rows renormalized.}
+
+\item{...}{Not used for the models of \pkg{sdrimmR}: an unknown argument is an error.}
 }
 \value{
 The \eqn{|E|^k \times |E|} matrix \eqn{\Pi_{t/n}}.
@@ -39,9 +41,9 @@ Returns the transition matrix \eqn{\Pi_{t/n}} of a model at the position
   compatibility with \pkg{sdrimmR} 0.2.0.
 }
 \note{
-\pkg{drimmR} has a generic function with the same name; the methods for the models of
-  \pkg{sdrimmR} are found whichever package is attached last, and
-  \code{sdrimmR::transition_matrix()} can always be used.
+\pkg{drimmR} has a generic function with the same name. The two packages can be
+  attached together, in any order: each generic function also accepts the models of the
+  other package (with \pkg{drimmR} 1.2.1 or later if it is attached last).
 }
 \examples{
 data(lambda)

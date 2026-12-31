@@ -1,3 +1,12 @@
+# sdrimmR 0.4.0
+
+* `sdrimmR` and `drimmR` can be attached together, in any order: `transition_matrix()` and
+  `stationary_law()`, which exist in both packages, accept the models of both.
+* Arguments of `fit_sdmm()` in snake_case, as in `drimmR`: `init_estim`, `fit_method`,
+  `pen_order`, and `model_length` instead of `model.size`. The former names are still accepted
+  (also in `cv_sdmm()` and `select_sdmm()`), and the components of the fitted models are
+  unchanged.
+
 # sdrimmR 0.3.1
 
 * Polynomial DMMs (`N = 1`, no penalty) fitted by least squares (`method = "bspline"`, the

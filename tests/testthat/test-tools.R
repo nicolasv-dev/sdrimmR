@@ -145,12 +145,12 @@ test_that("initial law: law of the first k-word, as in drimmR", {
   m2 <- fit_sdmm(x, 2, E, N = 2)
   expect_length(m2$init.estim, 16)
   expect_equal(m2$init.estim, stationary_law(m2, 1))
-  mu <- fit_sdmm(x, 1, E, N = 2, init.estim = "mle")$init.estim
+  mu <- fit_sdmm(x, 1, E, N = 2, init_estim = "mle")$init.estim
   expect_equal(unname(mu[x[1]]), 1)                             # Dirac on the first letter
-  f <- fit_sdmm(x, 1, E, N = 2, init.estim = "freq")$init.estim
+  f <- fit_sdmm(x, 1, E, N = 2, init_estim = "freq")$init.estim
   expect_equal(unname(f), as.numeric(table(factor(x, levels = E))) / length(x), tolerance = 1e-12)
-  expect_equal(unname(fit_sdmm(x, 1, E, N = 2, init.estim = "unif")$init.estim), rep(0.25, 4))
-  expect_error(fit_sdmm(x, 1, E, N = 2, init.estim = c(0.5, 0.5)), "Length")
+  expect_equal(unname(fit_sdmm(x, 1, E, N = 2, init_estim = "unif")$init.estim), rep(0.25, 4))
+  expect_error(fit_sdmm(x, 1, E, N = 2, init_estim = c(0.5, 0.5)), "Length")
 })
 
 test_that("log-likelihood with the initial law, equal to drimmR for polynomial DMMs", {
@@ -164,7 +164,7 @@ test_that("log-likelihood with the initial law, equal to drimmR for polynomial D
   ## exact equality with the development version of drimmR (>= 1.2.0.9000), whose estimator
   ## and log-likelihood use the same conventions (positions t/n, initial law, BIC with n + 1)
   skip_if_not_installed("drimmR", minimum_version = "1.2.0.9000")
-  dm <- suppressWarnings(drimmR::fitdmm(x, 1, 3, E, init.estim = "stationary"))
+  dm <- suppressWarnings(drimmR::fitdmm(x, 1, 3, E, init_estim = "stationary"))
   expect_equal(m$loglik, suppressWarnings(unlist(drimmR::loglik(dm, x))), tolerance = 1e-8)
   expect_equal(BIC(logLik(m, x)), suppressWarnings(unlist(drimmR::bic(dm, x))), tolerance = 1e-8)
   expect_equal(AIC(logLik(m, x)), suppressWarnings(unlist(drimmR::aic(dm, x))), tolerance = 1e-8)

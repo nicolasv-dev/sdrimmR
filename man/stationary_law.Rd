@@ -8,20 +8,22 @@
 \alias{getStationaryLaw}
 \title{Stationary Law of a Drifting Markov Model at a Given Position}
 \usage{
-stationary_law(x, pos)
+stationary_law(x, pos, ...)
 
-\method{stationary_law}{default}(x, pos)
+\method{stationary_law}{default}(x, pos, ...)
 
-\method{stationary_law}{sdmm}(x, pos)
+\method{stationary_law}{sdmm}(x, pos, ...)
 
-\method{stationary_law}{fdmm}(x, pos)
+\method{stationary_law}{fdmm}(x, pos, ...)
 
-getStationaryLaw(x, pos)
+getStationaryLaw(x, pos, ...)
 }
 \arguments{
 \item{x}{An object of class \code{sdmm} or \code{fdmm}.}
 
 \item{pos}{A position \eqn{t}.}
+
+\item{...}{Not used for the models of \pkg{sdrimmR}: an unknown argument is an error.}
 }
 \value{
 A probability vector of length \eqn{|E|^k} (or \eqn{|E|} if \eqn{k = 0}).
@@ -35,9 +37,9 @@ Stationary law of the homogeneous Markov chain of \eqn{k}-words with
   compatibility with \pkg{sdrimmR} 0.2.0.
 }
 \note{
-\pkg{drimmR} has a generic function with the same name; the methods for the models of
-  \pkg{sdrimmR} are found whichever package is attached last, and
-  \code{sdrimmR::stationary_law()} can always be used.
+\pkg{drimmR} has a generic function with the same name. The two packages can be
+  attached together, in any order: each generic function also accepts the models of the
+  other package (with \pkg{drimmR} 1.2.1 or later if it is attached last).
 }
 \examples{
 data(lambda)

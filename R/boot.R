@@ -52,13 +52,13 @@ boot_sdmm <- function(x, B = 100, type = c("states", "stationary", "transitions"
   refit <- function(seqs) {
     fit_sdmm(seqs, x$order, x$states, N = x$N, degree = x$degree, method = x$method,
             knots = if (length(inner) > 0) inner else NULL, smoothness = x$smoothness,
-            lambda = x$lambda, pen.order = x$pen.order,
+            lambda = x$lambda, pen_order = x$pen.order,
             nar = if (is.null(x$nar)) 10 else x$nar,
             update = if (is.null(x$update)) "two-sided" else x$update,
-            fit.method = if (is.null(x$fit.method)) "sum" else x$fit.method,
+            fit_method = if (is.null(x$fit.method)) "sum" else x$fit.method,
             positions = if (identical(x$positions, "given")) NULL
                         else if (is.null(x$positions)) "absolute" else x$positions,
-            model.size = if (identical(x$positions, "given")) x$model.sizes)
+            model_length = if (identical(x$positions, "given")) x$model.sizes)
   }
   quantity <- function(m) {
     switch(type,

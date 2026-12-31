@@ -33,8 +33,8 @@ Methods of the generic functions \code{logLik} and \code{nobs} of the
   \code{\link{fdmm}} (e.g., new or simulated sequences):
   \deqn{\ell = \log \mu(X_0 \cdots X_{k-1}) + \sum_{t=k}^{n} \log \Pi_{t/n}(X_{t-k} \cdots X_{t-1}, X_t),}
   summed over the sequences, where \eqn{\mu} is the initial law of the model
-  (\code{init.estim}), as in \pkg{drimmR}. The parameters of the initial law are
-  not counted (with \code{init.estim = "stationary"}, the default, there are none).
+  (\code{init_estim}), as in \pkg{drimmR}. The parameters of the initial law are
+  not counted (with \code{init_estim = "stationary"}, the default, there are none).
 }
 \details{
 The returned object has the class \code{"logLik"}, so the functions

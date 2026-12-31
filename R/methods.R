@@ -173,27 +173,29 @@ coef.sdmm <- function(object, ...) object$coef
 #'   spline, which may contain negative entries; if \code{FALSE} (default), negative
 #'   entries are set to 0 and the rows renormalized.
 #' @return The \eqn{|E|^k \times |E|} matrix \eqn{\Pi_{t/n}}.
-#' @note \pkg{drimmR} has a generic function with the same name; the methods for the models of
-#'   \pkg{sdrimmR} are found whichever package is attached last, and
-#'   \code{sdrimmR::transition_matrix()} can always be used.
+#' @param ... Not used for the models of \pkg{sdrimmR}: an unknown argument is an error.
+#' @note \pkg{drimmR} has a generic function with the same name. The two packages can be
+#'   attached together, in any order: each generic function also accepts the models of the
+#'   other package (with \pkg{drimmR} 1.2.1 or later if it is attached last).
 #' @export
 #' @examples
 #' data(lambda)
 #' m <- fit_sdmm(lambda[1:5001], 1, c("a", "c", "g", "t"), N = 2)
 #' transition_matrix(m, 2500)
-transition_matrix <- function(x, pos, raw = FALSE) {
+transition_matrix <- function(x, pos, raw = FALSE, ...) {
   UseMethod("transition_matrix", x)
 }
 
 #' @rdname transition_matrix
 #' @export
-transition_matrix.default <- function(x, pos, raw = FALSE) {
+transition_matrix.default <- function(x, pos, raw = FALSE, ...) {
   stop("'x' must be an object of class sdmm or fdmm")
 }
 
 #' @rdname transition_matrix
 #' @export
-transition_matrix.sdmm <- function(x, pos, raw = FALSE) {
+transition_matrix.sdmm <- function(x, pos, raw = FALSE, ...) {
+  .former_args(list(), ...)
   if (!.is_valid_integer(pos)) stop("Position must be an integer")
   if (pos < 0 || pos > x$length) stop("Position outside model size")
   A <- .trans_array(x, pos, raw = raw)
@@ -206,6 +208,11 @@ transition_matrix.sdmm <- function(x, pos, raw = FALSE) {
 #' @export
 transition_matrix.fdmm <- transition_matrix.sdmm
 
+## models of drimmR (the name of this function must not be transition_matrix.dmm: it would be
+## found as a method by the generic function of drimmR, which would call it again)
+#' @rawNamespace S3method(transition_matrix, dmm, .forward_tm)
+.forward_tm <- function(x, pos, ...) .drimmR_function("transition_matrix", "getTransitionMatrix")(x, pos, ...)
+
 
 #' Stationary Law of a Drifting Markov Model at a Given Position
 #'
@@ -214,27 +221,29 @@ transition_matrix.fdmm <- transition_matrix.sdmm
 #' @param x An object of class \code{sdmm} or \code{fdmm}.
 #' @param pos A position \eqn{t}.
 #' @return A probability vector of length \eqn{|E|^k} (or \eqn{|E|} if \eqn{k = 0}).
-#' @note \pkg{drimmR} has a generic function with the same name; the methods for the models of
-#'   \pkg{sdrimmR} are found whichever package is attached last, and
-#'   \code{sdrimmR::stationary_law()} can always be used.
+#' @param ... Not used for the models of \pkg{sdrimmR}: an unknown argument is an error.
+#' @note \pkg{drimmR} has a generic function with the same name. The two packages can be
+#'   attached together, in any order: each generic function also accepts the models of the
+#'   other package (with \pkg{drimmR} 1.2.1 or later if it is attached last).
 #' @export
 #' @examples
 #' data(lambda)
 #' m <- fit_sdmm(lambda[1:5001], 1, c("a", "c", "g", "t"), N = 2)
 #' stationary_law(m, 0)
-stationary_law <- function(x, pos) {
+stationary_law <- function(x, pos, ...) {
   UseMethod("stationary_law", x)
 }
 
 #' @rdname stationary_law
 #' @export
-stationary_law.default <- function(x, pos) {
+stationary_law.default <- function(x, pos, ...) {
   stop("'x' must be an object of class sdmm or fdmm")
 }
 
 #' @rdname stationary_law
 #' @export
-stationary_law.sdmm <- function(x, pos) {
+stationary_law.sdmm <- function(x, pos, ...) {
+  .former_args(list(), ...)
   P <- transition_matrix(x, pos)
   s <- length(x$states)
   k <- x$order
@@ -257,6 +266,11 @@ stationary_law.sdmm <- function(x, pos) {
 #' @export
 stationary_law.fdmm <- stationary_law.sdmm
 
+## models of drimmR (the name of this function must not be stationary_law.dmm: it would be
+## found as a method by the generic function of drimmR, which would call it again)
+#' @rawNamespace S3method(stationary_law, dmm, .forward_sl)
+.forward_sl <- function(x, pos, ...) .drimmR_function("stationary_law", "getStationaryLaw")(x, pos, ...)
+
 ## Index of the next k-word (u_2, ..., u_k, v) for each word u and letter v
 .shift_index <- function(s, k) {
   nctx <- s^k
@@ -273,8 +287,8 @@ stationary_law.fdmm <- stationary_law.sdmm
 #'   \code{\link{fdmm}} (e.g., new or simulated sequences):
 #'   \deqn{\ell = \log \mu(X_0 \cdots X_{k-1}) + \sum_{t=k}^{n} \log \Pi_{t/n}(X_{t-k} \cdots X_{t-1}, X_t),}
 #'   summed over the sequences, where \eqn{\mu} is the initial law of the model
-#'   (\code{init.estim}), as in \pkg{drimmR}. The parameters of the initial law are
-#'   not counted (with \code{init.estim = "stationary"}, the default, there are none).
+#'   (\code{init_estim}), as in \pkg{drimmR}. The parameters of the initial law are
+#'   not counted (with \code{init_estim = "stationary"}, the default, there are none).
 #'
 #' @details The returned object has the class \code{"logLik"}, so the functions
 #'   \code{AIC} and \code{BIC} of \pkg{stats} apply directly: \code{AIC(m)}, \code{BIC(m)}
