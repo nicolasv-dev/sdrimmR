@@ -27,7 +27,7 @@ test_that("the generic functions accept the models of drimmR", {
   M <- matrix(c(.8, .2, .3, .7), 2, byrow = TRUE)
   d <- if ("dmm" %in% getNamespaceExports("drimmR")) {
     drimmR::dmm(c("a", "b"), "unif", list(M, M[2:1, ]), order = 1, length = 30)
-  } else suppressWarnings(drimmR::fitdmm(x, 1, 1, E))
+  } else suppressWarnings(drimmR::fitdmm(x, 1, 1, E, init.estim = "freq", ncpu = 1))
   own <- .drimmR_function("transition_matrix", "getTransitionMatrix")
   expect_identical(transition_matrix(d, 10), own(d, 10))
   expect_identical(getTransitionMatrix(d, 10), own(d, 10))

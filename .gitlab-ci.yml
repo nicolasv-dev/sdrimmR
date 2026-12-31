@@ -25,9 +25,11 @@ check_package:
   before_script:
     - apt-get update -qq
     - apt-get install -y -qq --no-install-recommends build-essential
-        libcurl4-gnutls-dev libxml2-dev libssl-dev tidy
-    # Imports du paquet + drimmR (Suggests, pour les comparaisons)
-    - R -q -e 'install.packages(c("Rcpp", "RcppArmadillo", "Rdpack", "drimmR"), Ncpus = 4, ask = FALSE)'
+        libcurl4-gnutls-dev libxml2-dev libssl-dev tidy git
+    # Imports du paquet, puis drimmR (Suggests) depuis plmlab : l'image fige le
+    # CRAN à une date où drimmR est trop ancien pour les tests de compatibilité.
+    - R -q -e 'install.packages(c("Rcpp", "RcppArmadillo", "Rdpack", "remotes"), Ncpus = 4, ask = FALSE)'
+    - R -q -e 'remotes::install_git("https://plmlab.math.cnrs.fr/lmrs/statistique/drimmR.git", git = "external", upgrade = "never")'
   script:
     - R CMD build .
     - R -q -e 'rcmdcheck::rcmdcheck(Sys.glob("sdrimmR_*.tar.gz"), args = c("--as-cran", "--no-manual"), error_on = "warning", check_dir = "check")'
