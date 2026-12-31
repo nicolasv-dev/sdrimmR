@@ -47,3 +47,20 @@ test_that("the generic functions of drimmR accept the models of sdrimmR", {
   }
   expect_identical(drimmR::transition_matrix(m, 20, raw = TRUE), transition_matrix(m, 20, raw = TRUE))
 })
+
+test_that("the methods are declared whichever package is loaded first", {
+  skip_on_cran()
+  skip_if_not_installed("drimmR", minimum_version = "1.2.1")
+  skip_if_not("transition_matrix" %in% getNamespaceExports("drimmR"))
+  ## a new R session for each order: the packages are already loaded in this one
+  code <- paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), "); ",
+                 "for (p in c(%s)) loadNamespace(p); ns <- asNamespace('drimmR'); ",
+                 "ok <- outer(c('transition_matrix', 'stationary_law'), c(%s), ",
+                 "Vectorize(function(g, cl) !is.null(getS3method(g, cl, optional = TRUE, envir = ns)))); ",
+                 "cat(all(ok))")
+  for (o in c("'sdrimmR', 'drimmR'", "'drimmR', 'sdrimmR'")) {
+    out <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", "-e", shQuote(sprintf(code, o, "'sdmm', 'fdmm'"))),
+                   stdout = TRUE, stderr = FALSE)
+    expect_identical(utils::tail(out, 1), "TRUE")
+  }
+})

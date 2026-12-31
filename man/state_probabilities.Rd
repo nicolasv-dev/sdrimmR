@@ -2,15 +2,26 @@
 % Please edit documentation in R/methods.R, R/zzz-aliases.R
 \name{state_probabilities}
 \alias{state_probabilities}
+\alias{state_probabilities.default}
+\alias{state_probabilities.sdmm}
+\alias{state_probabilities.fdmm}
 \alias{stateProbabilities}
 \title{Marginal State Probabilities Along the Sequence}
 \usage{
-state_probabilities(x, init = NULL)
+state_probabilities(x, ...)
 
-stateProbabilities(x, init = NULL)
+\method{state_probabilities}{default}(x, ...)
+
+\method{state_probabilities}{sdmm}(x, init = NULL, ...)
+
+\method{state_probabilities}{fdmm}(x, init = NULL, ...)
+
+stateProbabilities(x, ...)
 }
 \arguments{
 \item{x}{An object of class \code{sdmm} or \code{fdmm}.}
+
+\item{...}{Not used: an unknown argument is an error.}
 
 \item{init}{Law of the first \eqn{k}-word (default \code{x$init.estim}).}
 }

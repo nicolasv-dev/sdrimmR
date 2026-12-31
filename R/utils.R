@@ -149,6 +149,7 @@
 ## and each time it is loaded. Nothing is done if its installed version does not have the
 ## generic function (an S3method() directive in NAMESPACE would then prevent the loading).
 .register_method <- function(package, generic, class, method) {
+  force(package); force(generic); force(class); force(method)   # read later, by the hook
   register <- function(...) {
     ns <- asNamespace(package)
     if (exists(generic, envir = ns, inherits = FALSE))

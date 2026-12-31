@@ -436,14 +436,27 @@ simulate.fdmm <- simulate.sdmm
 #'   the first \eqn{k}-word with the transition matrices \eqn{\Pi_{t/n}}.
 #' @param x An object of class \code{sdmm} or \code{fdmm}.
 #' @param init Law of the first \eqn{k}-word (default \code{x$init.estim}).
+#' @param ... Not used: an unknown argument is an error.
 #' @return A \eqn{(n+1) \times |E|} matrix.
 #' @export
 #' @examples
 #' data(lambda)
 #' m <- fit_sdmm(lambda[1:2001], 1, c("a", "c", "g", "t"), N = 2)
 #' head(state_probabilities(m))
-state_probabilities <- function(x, init = NULL) {
-  .check_model(x)
+state_probabilities <- function(x, ...) {
+  UseMethod("state_probabilities", x)
+}
+
+#' @rdname state_probabilities
+#' @export
+state_probabilities.default <- function(x, ...) {
+  stop("'x' must be an object of class sdmm or fdmm")
+}
+
+#' @rdname state_probabilities
+#' @export
+state_probabilities.sdmm <- function(x, init = NULL, ...) {
+  .former_args(list(), ...)
   s <- length(x$states)
   k <- x$order
   n <- x$length
@@ -459,6 +472,10 @@ state_probabilities <- function(x, init = NULL) {
   marg[] <- cpp_marginals(A, as.numeric(mu), n + 1L, nctx, s, k)
   marg
 }
+
+#' @rdname state_probabilities
+#' @export
+state_probabilities.fdmm <- state_probabilities.sdmm
 
 
 #' Local Empirical Transition Frequencies
