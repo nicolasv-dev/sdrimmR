@@ -84,7 +84,8 @@ work on the same statistics. Models are S3 objects of class `sdmm` (or `fdmm` fo
 any function $x \mapsto \Pi_x$) with the usual methods (`print`, `summary`, `coef`, `logLik`,
 `nobs`, `simulate`, `plot`). `logLik(m, sequences)` evaluates any sequences under any model and
 returns an object of class `logLik`, so that `AIC()` and `BIC()` of `stats` apply directly. The
-names follow `drimmR` (`fit_sdmm()` as `fit_dmm()`, `transition_matrix()`, `stationary_law()`). Marginal laws are propagated in C++, and transition matrices are
+names follow `drimmR` (`fit_sdmm()` as `fit_dmm()`, `transition_matrix()`, `stationary_law()`), and the two packages can be attached together:
+these functions accept the models of both. Marginal laws are propagated in C++, and transition matrices are
 computed by blocks of positions for the simulation of long sequences. The several implementations
 of the least squares estimators (B-spline basis, Lagrange multipliers, block updates) give
 the same estimator and are checked against each other in the tests, which also run in continuous
