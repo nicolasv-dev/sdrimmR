@@ -102,8 +102,8 @@ The function names follow the conventions of `drimmR` (`fit_sdmm()` ~ `fit_dmm()
 ## Getting help and contributing
 
 Questions, bug reports and suggestions are welcome as issues on
-<https://github.com/nicolasv-dev/sdrimmR/issues>; see [CONTRIBUTING.md](CONTRIBUTING.md) and the
-[code of conduct](CODE_OF_CONDUCT.md).
+<https://github.com/nicolasv-dev/sdrimmR/issues>; see [CONTRIBUTING.md](https://github.com/nicolasv-dev/sdrimmR/blob/master/CONTRIBUTING.md) and the
+[code of conduct](https://github.com/nicolasv-dev/sdrimmR/blob/master/CODE_OF_CONDUCT.md).
 
 ## Citation
 
